@@ -58,7 +58,12 @@ A whole 30-minute ride in a minute:
 xcrun simctl launch <device-id> app.flas.watch -FlasAutoStart 30 -FlasSpeed 30
 ```
 
-Session logs: subsystem `app.flas.watch`, category `session`.
+Session logs: subsystem `app.flas.watch`, categories `session` and `trainer`.
+
+The command-line build above is unsigned, so it carries no HealthKit
+entitlement: rides run, but the Health workout fails with a red banner. Build
+from Xcode (or add `CODE_SIGN_IDENTITY=-` instead of `CODE_SIGNING_ALLOWED=NO`)
+to exercise HealthKit in the simulator.
 
 ## Run on the watch
 
