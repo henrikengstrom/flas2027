@@ -9,23 +9,14 @@ struct FirstRunView: View {
     var health: HealthProfileReader?
     var editing = false
 
-    @State private var showExtras = false
-    @State private var showZones = false
-    @State private var showTrainer = false
     @State private var draft = Draft()
     @State private var loaded = false
     @Environment(\.dismiss) private var dismiss
 
-    // Each step is pushed on the one before, so the system back button walks back.
+    // Each step is pushed on the one before with a plain NavigationLink, like
+    // every editor, so the system back button is there on every page.
     var body: some View {
         numbersPage
-            .navigationDestination(isPresented: $showExtras) {
-                extrasPage
-                    .navigationDestination(isPresented: $showZones) {
-                        zonesPage
-                            .navigationDestination(isPresented: $showTrainer) { trainerPage }
-                    }
-            }
             .task { await load() }
     }
 
@@ -51,7 +42,7 @@ struct FirstRunView: View {
             FieldLink(label: "Max HR", field: draft.maxHR.map { "\($0)" }) {
                 NumberEditor(title: "Max HR", unit: "bpm", value: fieldBinding($draft, \.maxHR, default: 180), range: 120...220, step: 1)
             }
-            nextButton("Looks right", enabled: draft.mass.value != nil && draft.height.value != nil) { showExtras = true }
+            nextButton("Looks right", enabled: draft.mass.value != nil && draft.height.value != nil) { extrasPage }
         }
     }
 
@@ -77,7 +68,7 @@ struct FirstRunView: View {
             FieldLink(label: "Riding per week", field: .init(value: String(format: "%.0f h", draft.hours), source: .entered)) {
                 NumberEditor(title: "Riding per week", unit: "hours", value: $draft.hours, range: 0...25, step: 1)
             }
-            nextButton("Looks right", enabled: draft.age.value != nil) { showZones = true }
+            nextButton("Looks right", enabled: draft.age.value != nil) { zonesPage }
         }
     }
 
@@ -89,7 +80,7 @@ struct FirstRunView: View {
                     ZonesTable(zones: ZoneCalculator.table(for: profile, ceilingAdjustment: profiles.learned.zone2CeilingAdjustment),
                                indicative: profile.onHRMedication)
                 }
-                Button("Looks right") { showTrainer = true }
+                NavigationLink("Looks right") { trainerPage }
                     .tint(FlasColor.ice)
             }
             .padding(.horizontal, 4)
@@ -123,8 +114,8 @@ struct FirstRunView: View {
         .listRowBackground(Color.clear)
     }
 
-    private func nextButton(_ title: String, enabled: Bool, action: @escaping () -> Void) -> some View {
-        Button(title, action: action)
+    private func nextButton<Next: View>(_ title: String, enabled: Bool, @ViewBuilder next: () -> Next) -> some View {
+        NavigationLink(title, destination: next())
             .disabled(!enabled)
             .foregroundStyle(enabled ? FlasColor.ice : FlasColor.dim)
             .flasRow()

@@ -8,23 +8,25 @@ struct StartView: View {
     let trainer: any TrainerLink
     let onStart: (SessionPlan) -> Void
 
-    @State private var minutes: Double = 60
-    @FocusState private var crownFocused: Bool
 
     var body: some View {
         ScrollView {
             VStack(spacing: 8) {
-                VStack(spacing: 0) {
-                    Number(text: "\(Int(minutes))", size: 48, color: FlasColor.white)
-                    Label2(text: "MINUTES · TURN THE CROWN")
+                // The crown scrolls this page; the minutes open their own editor,
+                // where the crown sets them.
+                NavigationLink {
+                    NumberEditor(title: "Duration", unit: "minutes", value: minutes, range: 30...180, step: 5)
+                } label: {
+                    VStack(spacing: 0) {
+                        Number(text: "\(profiles.settings.durationMinutes)", size: 48, color: FlasColor.white)
+                        Label2(text: "MINUTES · TAP TO CHANGE")
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 2)
+                    .contentShape(Rectangle())
                 }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 2)
-                .focusable()
-                .focused($crownFocused)
-                .focusEffectDisabled()
-                .digitalCrownRotation($minutes, from: 30, through: 180, by: 5, sensitivity: .low, isContinuous: false)
-                .onChange(of: minutes) { _, value in profiles.settings.durationMinutes = Int(value) }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Duration \(profiles.settings.durationMinutes) minutes")
 
                 Button {
                     onStart(profiles.plan)
@@ -65,11 +67,12 @@ struct StartView: View {
                 .accessibilityLabel("Settings")
             }
         }
-        .onAppear {
-            minutes = Double(profiles.settings.durationMinutes)
-            crownFocused = true
-            trainer.start()
-        }
+        .onAppear { trainer.start() }
+    }
+
+    private var minutes: Binding<Double> {
+        Binding(get: { Double(profiles.settings.durationMinutes) },
+                set: { profiles.settings.durationMinutes = Int($0.rounded()) })
     }
 
     /// "High · 138 bpm": where in Zone 2, and the heart rate that means.
