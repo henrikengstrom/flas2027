@@ -70,7 +70,7 @@ struct DriftMeter: View {
     var body: some View {
         GeometryReader { geo in
             let gap = 2.0
-            let width = (geo.size.width - gap * Double(Self.segments - 1)) / Double(Self.segments)
+            let width = max((geo.size.width - gap * Double(Self.segments - 1)) / Double(Self.segments), 0)
             let lit = Int((min(max(percent, 0), Self.limit) / Self.limit * Double(Self.segments)).rounded())
             let markX = geo.size.width * DriftCheck.goodBelow / Self.limit
             ZStack(alignment: .leading) {

@@ -1,6 +1,7 @@
 import Foundation
 import HealthKit
 import Observation
+import os
 import SwiftData
 import WatchKit
 import FlasCore
@@ -8,6 +9,8 @@ import FlasCore
 /// Runs a ride: the HealthKit workout (which keeps the app alive wrist-down and
 /// the Bluetooth link up), a 1 Hz tick into `ZoneSession`, ERG targets to the
 /// trainer, haptics, and Health samples.
+private let log = Logger(subsystem: "app.flas.watch", category: "session")
+
 @MainActor
 @Observable
 final class SessionEngine: NSObject {
@@ -34,6 +37,8 @@ final class SessionEngine: NSObject {
     @ObservationIgnored private var session: ZoneSession?
     @ObservationIgnored private var workout: HKWorkoutSession?
     @ObservationIgnored private var builder: HKLiveWorkoutBuilder?
+    /// True once the builder is collecting; Health samples wait until then.
+    @ObservationIgnored private var collecting = false
     @ObservationIgnored private var heartSource: HeartRateSource = LiveHeartRate()
     @ObservationIgnored private var tickTask: Task<Void, Never>?
     @ObservationIgnored private var activeSeconds = 0.0
@@ -46,18 +51,27 @@ final class SessionEngine: NSObject {
     /// Samples go to Health in blocks of this many seconds.
     static let sampleInterval = 10
 
-    init(trainer: any TrainerLink, profiles: ProfileStore, container: ModelContainer, health: HealthProfileReader, simulated: Bool) {
+    /// Wall time per session second: one second, except in a sped-up simulation.
+    @ObservationIgnored private let tickInterval: Duration
+
+    init(trainer: any TrainerLink, profiles: ProfileStore, container: ModelContainer, health: HealthProfileReader,
+         simulated: Bool, tickInterval: Duration = .seconds(1)) {
         self.trainer = trainer
         self.profiles = profiles
         self.container = container
         self.health = health
         self.simulated = simulated
+        self.tickInterval = simulated ? tickInterval : .seconds(1)
     }
 
     // MARK: - Control
 
     func start(plan: SessionPlan) async {
-        guard !isRunning, var profile = profiles.profile else { return }
+        guard !isRunning, var profile = profiles.profile else {
+            log.error("start refused: running=\(self.isRunning) profile=\(self.profiles.profile != nil)")
+            return
+        }
+        log.info("start \(Int(plan.durationSeconds)) s")
         errorMessage = nil
         summary = nil
         if !simulated, let mass = await health.latestMass() {
@@ -78,10 +92,14 @@ final class SessionEngine: NSObject {
         heartSource = simulated ? SimulatedHeartRate() : LiveHeartRate()
         trainer.start()
 
-        await startWorkout(at: startDate)
+        // The ride never waits on HealthKit: a missing authorization or a slow
+        // health daemon would otherwise leave Start doing nothing.
         isRunning = true
         isPaused = false
+        collecting = false
         startTicking()
+        log.info("ticking")
+        Task { await startWorkout(at: startDate) }
     }
 
     func pause() {
@@ -152,8 +170,9 @@ final class SessionEngine: NSObject {
         tickTask = Task { @MainActor [weak self] in
             let clock = ContinuousClock()
             var next = clock.now
+            let interval = self?.tickInterval ?? .seconds(1)
             while !Task.isCancelled {
-                next = next.advanced(by: .seconds(1))
+                next = next.advanced(by: interval)
                 try? await Task.sleep(until: next, clock: clock)
                 guard let self, !Task.isCancelled else { return }
                 if !self.isPaused { await self.tickOnce() }
@@ -216,6 +235,8 @@ final class SessionEngine: NSObject {
 
     private func startWorkout(at date: Date) async {
         guard HKHealthStore.isHealthDataAvailable() else { return }
+        if !simulated { try? await health.requestAuthorization() }
+        guard isRunning else { return }
         let configuration = HKWorkoutConfiguration()
         configuration.activityType = .cycling
         configuration.locationType = .indoor
@@ -233,15 +254,28 @@ final class SessionEngine: NSObject {
             self.workout = workout
             self.builder = builder
             workout.startActivity(with: date)
+            log.info("workout activity started; beginning collection")
             try await builder.beginCollection(at: date)
+            if isRunning, self.builder === builder {
+                collecting = true
+                log.info("collecting")
+            }
         } catch {
+            log.error("workout failed: \(error.localizedDescription)")
             errorMessage = "Workout could not start: \(error.localizedDescription)"
         }
     }
 
     /// Ends the workout and returns Apple's own total (active + basal) in shadow mode.
     private func finishWorkout(summary: SessionSummary) async -> Double? {
-        guard let workout, let builder else { return nil }
+        guard let workout, let builder, collecting else {
+            // Collection never began: close the session and keep the ride.
+            workout?.end()
+            self.workout = nil
+            self.builder = nil
+            return nil
+        }
+        collecting = false
         workout.end()
         let end = Date.now
         do {
@@ -274,7 +308,7 @@ final class SessionEngine: NSObject {
 
     /// Every 10 s: cycling power and cadence; in takeover mode also Flås's energy.
     private func flushSamples(force: Bool) {
-        guard let builder, let snapshot else { return }
+        guard collecting, let builder, let snapshot else { return }
         let now = Date.now
         guard force || pendingPower.count >= Self.sampleInterval || pendingCadence.count >= Self.sampleInterval else { return }
         let start = lastSampleDate

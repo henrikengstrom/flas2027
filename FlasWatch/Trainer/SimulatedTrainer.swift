@@ -20,6 +20,12 @@ final class SimulatedTrainer: TrainerLink {
     @ObservationIgnored private var loop: Task<Void, Never>?
     @ObservationIgnored private var power: Double = 0
     @ObservationIgnored private var tick = 0
+    /// Wall time per simulated second.
+    @ObservationIgnored private let stepInterval: Duration
+
+    init(stepInterval: Duration = .seconds(1)) {
+        self.stepInterval = stepInterval
+    }
 
     func start() {
         guard loop == nil else { return }
@@ -28,8 +34,9 @@ final class SimulatedTrainer: TrainerLink {
             try? await Task.sleep(for: .milliseconds(600))
             self?.state = .controlling("KICKR SIM")
             while !Task.isCancelled {
-                self?.step()
-                try? await Task.sleep(for: .seconds(1))
+                guard let self else { return }
+                self.step()
+                try? await Task.sleep(for: self.stepInterval)
             }
         }
     }

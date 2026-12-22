@@ -16,6 +16,7 @@ struct RootView: View {
                         model.trainer.start()
                         try? await Task.sleep(for: .seconds(1.5))
                         launched = true
+                        await model.autoStart()
                     }
             } else if let summary = model.engine.summary {
                 SummaryView(summary: summary) { model.engine.clearSummary() }
