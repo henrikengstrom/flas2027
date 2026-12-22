@@ -51,15 +51,27 @@ struct RootView: View {
 }
 
 /// `-FlasDemoScreen <name>` opens one screen with the drawing's sample values.
+/// `-FlasDemoScreen pushed-<name>` opens it pushed onto a root page instead,
+/// to see its back button.
 struct DemoRouter: View {
     let name: String
     let model: AppModel
+    @State private var path: [String] = []
 
     var body: some View {
-        NavigationStack { screen }
+        if name.hasPrefix("pushed-") {
+            NavigationStack(path: $path) {
+                Text("Root")
+                    .navigationTitle("Flås")
+                    .navigationDestination(for: String.self) { screen($0) }
+            }
+            .onAppear { path = [String(name.dropFirst("pushed-".count))] }
+        } else {
+            NavigationStack { screen(name) }
+        }
     }
 
-    @ViewBuilder private var screen: some View {
+    @ViewBuilder private func screen(_ name: String) -> some View {
         switch name {
         case "launch": LaunchView(trainer: model.trainer)
         case "zone": ZoneScreen(snapshot: Demo.snapshot())
