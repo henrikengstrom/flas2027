@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import FlasCore
 
 /// Sample state matching the drawn screens (minute 38 of a 60-minute ride),
@@ -71,4 +72,28 @@ enum Demo {
 
     /// Twelve sessions of Zone 2 power, rising slowly.
     static let trend: [Double] = [158, 160, 159, 163, 162, 165, 166, 168, 167, 170, 172, 174]
+}
+
+/// A measurement editor with a sample value, for `-FlasDemoScreen weight` / `height`.
+/// Units follow the settings, so `-AppleLocale en_US` shows the imperial side.
+struct DemoMeasure: View {
+    let title: String
+    let measure: BodyMeasure
+    @State var value: Double
+    let range: ClosedRange<Double>
+    @Bindable var profiles: ProfileStore
+
+    var body: some View {
+        MeasureEditor(title: title, measure: measure, value: $value, range: range, units: $profiles.settings.units)
+    }
+}
+
+/// The FTP editor with a value set, for `-FlasDemoScreen ftp`.
+struct DemoFTP: View {
+    @State private var ftp: Double? = 243
+
+    var body: some View {
+        OptionalNumberEditor(label: "FTP", unit: "W", value: $ftp, range: 80...500, fallback: 220,
+                             help: "From a power test. Flås never sets the trainer above 85 % of it.")
+    }
 }

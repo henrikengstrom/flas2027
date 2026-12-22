@@ -15,6 +15,15 @@ struct AppSettings: Codable, Equatable {
     var position: ZonePosition = .high
     var calorieMode: CalorieMode = .shadow
     var autoCycleScreens = false
+    /// Nil until the rider picks one: follow the watch's region. Optional so
+    /// settings saved before units existed still decode.
+    var unitChoice: UnitSystem? = nil
+
+    /// Units for body measurements; setting it is the rider's choice from then on.
+    var units: UnitSystem {
+        get { unitChoice ?? UnitSystem(locale: .current) }
+        set { unitChoice = newValue }
+    }
 }
 
 /// Profile, settings and what past sessions taught, kept as JSON in UserDefaults.

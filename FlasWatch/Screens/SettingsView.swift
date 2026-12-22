@@ -23,6 +23,11 @@ struct SettingsView: View {
             }
 
             Section {
+                Picker("Units", selection: $profiles.settings.units) {
+                    Text("Metric · kg, cm").tag(UnitSystem.metric)
+                    Text("Imperial · lb, in").tag(UnitSystem.imperial)
+                }
+                .flasRow()
                 Picker("Zone 2 default", selection: $profiles.settings.position) {
                     ForEach(ZonePosition.allCases, id: \.self) { Text($0.label).tag($0) }
                 }

@@ -47,7 +47,7 @@ Launch arguments (edit the scheme, or pass them to `xcrun simctl launch`):
 
 | Argument | Effect |
 |---|---|
-| `-FlasDemoScreen <name>` | Opens one screen with the drawings' sample values: `launch`, `firstrun`, `zones`, `start`, `zone`, `drifting`, `overview`, `burn`, `engine`, `control`, `aod`, `talk`, `summary`, `history`. |
+| `-FlasDemoScreen <name>` | Opens one screen with the drawings' sample values: `launch`, `firstrun`, `zones`, `start`, `zone`, `drifting`, `overview`, `burn`, `engine`, `control`, `aod`, `talk`, `summary`, `history`, `weight`, `height`, `ftp`. Add `-AppleLocale en_US` to see imperial units. |
 | `-FlasAutoStart <minutes>` | Seeds an example rider if there is none and starts a ride without touching the screen. Simulator only. |
 | `-FlasSpeed <n>` | Runs session time n× faster (1–60). Simulator only. |
 | `-FlasSimulatedTrainer` | Uses the simulated trainer on a real watch too. |

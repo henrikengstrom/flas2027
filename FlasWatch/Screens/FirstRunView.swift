@@ -34,14 +34,16 @@ struct FirstRunView: View {
     private var numbersPage: some View {
         List {
             header("Your numbers", 1)
-            FieldLink(label: "Weight", field: draft.mass.map { String(format: "%.1f kg", $0) }) {
-                NumberEditor(title: "Weight", unit: "kg", value: fieldBinding($draft, \.mass, default: 75), range: 35...200, step: 0.5, decimals: 1)
+            FieldLink(label: "Weight", field: draft.mass.map { units.format($0, .weight) }) {
+                MeasureEditor(title: "Weight", measure: .weight, value: fieldBinding($draft, \.mass, default: 75),
+                              range: 35...200, units: $profiles.settings.units)
             }
-            FieldLink(label: "Height", field: draft.height.map { "\(Int($0)) cm" }) {
-                NumberEditor(title: "Height", unit: "cm", value: fieldBinding($draft, \.height, default: 175), range: 130...215, step: 1)
+            FieldLink(label: "Height", field: draft.height.map { units.format($0, .height) }) {
+                MeasureEditor(title: "Height", measure: .height, value: fieldBinding($draft, \.height, default: 175),
+                              range: 130...215, units: $profiles.settings.units)
             }
             FieldLink(label: "Body fat", field: draft.bodyFat.map { "\(Int($0.rounded())) %" }) {
-                BodyFatEditor(draft: $draft)
+                BodyFatEditor(draft: $draft, units: $profiles.settings.units)
             }
             FieldLink(label: "Resting HR", field: draft.restingHR.map { "\($0)" }) {
                 NumberEditor(title: "Resting HR", unit: "bpm", value: fieldBinding($draft, \.restingHR, default: 60), range: 35...100, step: 1)
@@ -66,9 +68,12 @@ struct FirstRunView: View {
             .flasRow()
             Toggle("Medication that changes heart rate", isOn: $draft.medication)
                 .flasRow()
-            OptionalNumberLink(label: "LTHR", unit: "bpm", value: $draft.lthr, range: 100...210, fallback: 160)
-            OptionalNumberLink(label: "FTP", unit: "W", value: $draft.ftp, range: 80...500, fallback: 220)
-            OptionalNumberLink(label: "Lab efficiency", unit: "%", value: $draft.labEfficiencyPercent, range: 15...28, fallback: 21)
+            OptionalNumberLink(label: "LTHR", unit: "bpm", value: $draft.lthr, range: 100...210, fallback: 160,
+                               help: "Threshold heart rate from a test. Zones are set from it instead of estimated.")
+            OptionalNumberLink(label: "FTP", unit: "W", value: $draft.ftp, range: 80...500, fallback: 220,
+                               help: "From a power test. Flås never sets the trainer above 85 % of it.")
+            OptionalNumberLink(label: "Lab efficiency", unit: "%", value: $draft.labEfficiencyPercent, range: 15...28, fallback: 21,
+                               help: "From a lab test. Narrows the calorie range from ± 7 % to ± 3 %.")
             FieldLink(label: "Riding per week", field: .init(value: String(format: "%.0f h", draft.hours), source: .entered)) {
                 NumberEditor(title: "Riding per week", unit: "hours", value: $draft.hours, range: 0...25, step: 1)
             }
@@ -106,6 +111,8 @@ struct FirstRunView: View {
         }
         .onAppear { trainer.start() }
     }
+
+    private var units: UnitSystem { profiles.settings.units }
 
     private func header(_ title: String, _ index: Int) -> some View {
         HStack(alignment: .firstTextBaseline) {
@@ -274,23 +281,19 @@ struct OptionalNumberLink: View {
     @Binding var value: Double?
     let range: ClosedRange<Double>
     let fallback: Double
+    /// What the number does, so skipping it is an informed choice.
+    let help: String
 
     var body: some View {
         NavigationLink {
-            VStack {
-                NumberEditor(title: label, unit: unit,
-                             value: Binding(get: { value ?? fallback }, set: { value = $0 }), range: range, step: 1)
-                if value != nil {
-                    Button("Clear", role: .destructive) { value = nil }
-                }
-            }
+            OptionalNumberEditor(label: label, unit: unit, value: $value, range: range, fallback: fallback, help: help)
         } label: {
             HStack {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(label)
                         .font(FlasFont.body(14))
                         .foregroundStyle(FlasColor.white)
-                    Text("Optional")
+                    Text(value == nil ? "Optional" : "Entered")
                         .font(FlasFont.body(11))
                         .foregroundStyle(FlasColor.dim)
                 }
@@ -299,6 +302,40 @@ struct OptionalNumberLink: View {
             }
         }
         .flasRow()
+    }
+}
+
+/// Edit an optional number, say what it's for, and offer to stop using it.
+struct OptionalNumberEditor: View {
+    let label: String
+    let unit: String
+    @Binding var value: Double?
+    let range: ClosedRange<Double>
+    let fallback: Double
+    let help: String
+
+    var body: some View {
+        VStack(spacing: 6) {
+            NumberEditor(title: label, unit: unit,
+                         value: Binding(get: { value ?? fallback }, set: { value = $0 }), range: range, step: 1)
+            Text(value == nil ? "Optional. " + help : help)
+                .font(FlasFont.body(12))
+                .foregroundStyle(FlasColor.dim)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            if value != nil {
+                // Quiet on purpose: going back to "not set" is the exception.
+                Button { value = nil } label: {
+                    Label("Don't use \(label)", systemImage: "xmark.circle")
+                        .font(FlasFont.body(13))
+                        .foregroundStyle(FlasColor.dim)
+                        .frame(maxWidth: .infinity, minHeight: 36)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 4)
     }
 }
 
@@ -328,9 +365,86 @@ struct NumberEditor: View {
     }
 }
 
+/// A body measurement turned with the crown, in the rider's units. The switch
+/// under the number changes units for the whole app; the value is kept metric.
+struct MeasureEditor: View {
+    let title: String
+    let measure: BodyMeasure
+    /// Metric: kg or cm.
+    @Binding var value: Double
+    /// Metric bounds.
+    let range: ClosedRange<Double>
+    @Binding var units: UnitSystem
+    @FocusState private var crownFocused: Bool
+
+    var body: some View {
+        VStack(spacing: 6) {
+            VStack(spacing: 4) {
+                Number(text: units.number(value, measure), size: 44, color: FlasColor.white)
+                Label2(text: unitName + " · TURN THE CROWN")
+            }
+            .frame(maxWidth: .infinity)
+            .focusable()
+            .focused($crownFocused)
+            .focusEffectDisabled()
+            .digitalCrownRotation(shown, from: displayRange.lowerBound, through: displayRange.upperBound,
+                                  by: units.step(measure), sensitivity: .medium, isContinuous: false)
+            // A fresh crown state per unit, so its detents follow the new step.
+            .id(units)
+            .onAppear { crownFocused = true }
+
+            UnitSwitch(measure: measure, units: $units)
+        }
+        .navigationTitle(title)
+    }
+
+    private var unitName: String {
+        units == .imperial && measure == .height ? "FT · IN" : units.unit(measure)
+    }
+
+    private var displayRange: ClosedRange<Double> { units.displayRange(range, measure) }
+
+    /// The crown works in shown units; writes go back metric.
+    private var shown: Binding<Double> {
+        Binding(
+            get: { units.display(value, measure) },
+            set: { value = units.metric($0, measure) }
+        )
+    }
+}
+
+/// kg | lb, or cm | in: the picked one is lit.
+struct UnitSwitch: View {
+    let measure: BodyMeasure
+    @Binding var units: UnitSystem
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(UnitSystem.allCases, id: \.self) { system in
+                let picked = system == units
+                Button {
+                    withAnimation(.snappy) { units = system }
+                } label: {
+                    Text(system.unit(measure))
+                        .font(FlasFont.label(14))
+                        .foregroundStyle(picked ? FlasColor.ground : FlasColor.dim)
+                        .frame(width: 58, height: 36)
+                        .background(Capsule().fill(picked ? FlasColor.ice : FlasColor.panel))
+                        .overlay(Capsule().strokeBorder(picked ? Color.clear : FlasColor.line, lineWidth: 1))
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(system == .metric ? "Metric" : "Imperial")
+                .accessibilityAddTraits(picked ? .isSelected : [])
+            }
+        }
+    }
+}
+
 /// Body fat: type it, or measure neck, waist (and hip) with a tape.
 struct BodyFatEditor: View {
     @Binding var draft: Draft
+    @Binding var units: UnitSystem
     @State private var neck = 38.0
     @State private var waist = 88.0
     @State private var hip = 98.0
@@ -345,12 +459,12 @@ struct BodyFatEditor: View {
             }
             .flasRow()
             Section("Tape method") {
-                NavigationLink("Neck \(Int(neck)) cm") { NumberEditor(title: "Neck", unit: "cm", value: $neck, range: 25...60, step: 1) }
+                NavigationLink("Neck \(units.format(neck, .length))") { MeasureEditor(title: "Neck", measure: .length, value: $neck, range: 25...60, units: $units) }
                     .flasRow()
-                NavigationLink("Waist \(Int(waist)) cm") { NumberEditor(title: "Waist at navel", unit: "cm", value: $waist, range: 50...160, step: 1) }
+                NavigationLink("Waist \(units.format(waist, .length))") { MeasureEditor(title: "Waist at navel", measure: .length, value: $waist, range: 50...160, units: $units) }
                     .flasRow()
                 if draft.sex.value == .female {
-                    NavigationLink("Hip \(Int(hip)) cm") { NumberEditor(title: "Hip", unit: "cm", value: $hip, range: 60...170, step: 1) }
+                    NavigationLink("Hip \(units.format(hip, .length))") { MeasureEditor(title: "Hip", measure: .length, value: $hip, range: 60...170, units: $units) }
                         .flasRow()
                 }
                 if let estimate {
