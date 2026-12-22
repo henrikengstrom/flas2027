@@ -15,12 +15,18 @@ struct RootView: View {
                     .task {
                         model.trainer.start()
                         try? await Task.sleep(for: .seconds(1.5))
+                        model.engine.recoverUnfinishedRide()
                         launched = true
                         await model.autoStart()
                     }
             } else if let summary = model.engine.summary {
                 SummaryView(summary: summary) { model.engine.clearSummary() }
-            } else if model.engine.isRunning {
+                    .overlay {
+                        if let message = model.engine.errorMessage {
+                            ErrorBanner(message: message) { model.engine.errorMessage = nil }
+                        }
+                    }
+            } else if model.engine.stage != .idle {
                 SessionView(engine: model.engine, autoCycle: model.profiles.settings.autoCycleScreens)
             } else if !model.profiles.firstRunDone || model.profiles.profile == nil {
                 NavigationStack {

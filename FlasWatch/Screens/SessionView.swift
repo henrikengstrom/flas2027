@@ -12,9 +12,9 @@ struct SessionView: View {
 
     var body: some View {
         if let snapshot = engine.snapshot {
-            if luminanceReduced {
-                AlwaysOnView(snapshot: snapshot)
-            } else {
+            // The pages stay alive under the always-on view, so lowering the wrist
+            // keeps the page, the End confirmation and the talk-test question.
+            ZStack {
                 TabView(selection: $page) {
                     NavigationStack { ControlScreen(engine: engine, snapshot: snapshot) }.tag(0)
                     NavigationStack {
@@ -23,8 +23,14 @@ struct SessionView: View {
                     .tag(1)
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
+                .opacity(luminanceReduced ? 0 : 1)
                 .sheet(isPresented: Binding(get: { engine.pendingTalkTest != nil }, set: { if !$0 { engine.pendingTalkTest = nil } })) {
                     TalkTestSheet { passed in engine.answerTalkTest(passed: passed) }
+                }
+                if luminanceReduced {
+                    AlwaysOnView(snapshot: snapshot)
+                } else if let message = engine.errorMessage {
+                    ErrorBanner(message: message) { engine.errorMessage = nil }
                 }
             }
         } else {
@@ -83,5 +89,28 @@ struct TalkTestSheet: View {
             try? await Task.sleep(for: .seconds(30))
             dismiss()
         }
+    }
+}
+
+/// A problem the rider should know about (red, like a guard). Tap to dismiss.
+struct ErrorBanner: View {
+    let message: String
+    let dismiss: () -> Void
+
+    var body: some View {
+        VStack {
+            Spacer()
+            Button(action: dismiss) {
+                Text(message)
+                    .font(FlasFont.body(12))
+                    .foregroundStyle(FlasColor.white)
+                    .multilineTextAlignment(.leading)
+                    .padding(8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(FlasColor.red.opacity(0.85), in: RoundedRectangle(cornerRadius: 10))
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 4)
     }
 }

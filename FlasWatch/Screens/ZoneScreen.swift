@@ -87,9 +87,9 @@ struct ZoneScreen: View {
         if let guardKind = snapshot.activeGuards.first { return guardKind.message }
         switch snapshot.zoneState {
         case .above? where snapshot.phase == .hold:
-            return "\(snapshot.bpmOutOfZone) OVER ZONE · \(Format.clock(snapshot.secondsOutOfZone).dropFirst(1))"
+            return "\(snapshot.bpmOutOfZone) OVER ZONE · \(Format.shortClock(snapshot.secondsOutOfZone))"
         case .below? where snapshot.phase == .hold:
-            return "\(snapshot.bpmOutOfZone) UNDER ZONE · \(Format.clock(snapshot.secondsOutOfZone).dropFirst(1))"
+            return "\(snapshot.bpmOutOfZone) UNDER ZONE · \(Format.shortClock(snapshot.secondsOutOfZone))"
         default:
             return "BPM · TARGET \(snapshot.targetHR)"
         }

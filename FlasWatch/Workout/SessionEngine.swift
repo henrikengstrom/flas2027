@@ -16,11 +16,14 @@ private let log = Logger(subsystem: "app.flas.watch", category: "session")
 final class SessionEngine: NSObject {
     private(set) var snapshot: SessionSnapshot?
     private(set) var summary: SessionSummary?
-    private(set) var isRunning = false
+    /// Where the ride is in its life. Only `idle` accepts Start.
+    enum Stage { case idle, starting, running, ending }
+    private(set) var stage: Stage = .idle
+    var isRunning: Bool { stage == .running }
     private(set) var isPaused = false
     /// Warm-up step whose talk-test question is on screen.
     var pendingTalkTest: Int?
-    private(set) var errorMessage: String?
+    var errorMessage: String?
     /// Total kcal at the end of each minute, for the Burn chart.
     private(set) var burnHistory: [Double] = []
     /// When the current snapshot arrived, so the elapsed clock can run between ticks.
@@ -47,6 +50,8 @@ final class SessionEngine: NSObject {
     @ObservationIgnored private var pendingCadence: [Double] = []
     @ObservationIgnored private var lastSampleDate = Date.now
     @ObservationIgnored private var kcalAtLastSample = (total: 0.0, active: 0.0)
+    /// This ride's id: its trace file, checkpoint and history record share it.
+    @ObservationIgnored private var rideID = UUID()
 
     /// Samples go to Health in blocks of this many seconds.
     static let sampleInterval = 10
@@ -67,10 +72,11 @@ final class SessionEngine: NSObject {
     // MARK: - Control
 
     func start(plan: SessionPlan) async {
-        guard !isRunning, var profile = profiles.profile else {
-            log.error("start refused: running=\(self.isRunning) profile=\(self.profiles.profile != nil)")
+        guard stage == .idle, var profile = profiles.profile else {
+            log.error("start refused: stage=\(String(describing: self.stage)) profile=\(self.profiles.profile != nil)")
             return
         }
+        stage = .starting
         log.info("start \(Int(plan.durationSeconds)) s")
         errorMessage = nil
         summary = nil
@@ -79,6 +85,7 @@ final class SessionEngine: NSObject {
             profiles.profile = profile
         }
         let startDate = Date.now
+        rideID = UUID()
         previousZone2Power = lastZone2Power()
         session = ZoneSession(plan: plan, profile: profile, learned: profiles.learned,
                               trainerRange: trainer.powerRange, startDate: startDate)
@@ -94,12 +101,20 @@ final class SessionEngine: NSObject {
 
         // The ride never waits on HealthKit: a missing authorization or a slow
         // health daemon would otherwise leave Start doing nothing.
-        isRunning = true
+        stage = .running
         isPaused = false
         collecting = false
         startTicking()
         log.info("ticking")
         Task { await startWorkout(at: startDate) }
+        if !simulated {
+            let id = rideID
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(15))
+                guard let self, self.isRunning, self.rideID == id, !self.collecting else { return }
+                self.errorMessage = "Health workout isn't running. The watch may pause Flås when your wrist is down."
+            }
+        }
     }
 
     func pause() {
@@ -118,24 +133,65 @@ final class SessionEngine: NSObject {
     }
 
     func end() async {
-        guard isRunning, var session else { return }
+        guard stage == .running, var session else { return }
+        stage = .ending
         tickTask?.cancel()
         tickTask = nil
-        isRunning = false
         isPaused = false
-        var finished = session.end(at: activeSeconds)
+        let finished = session.end(at: activeSeconds)
         self.session = session
-        flushSamples(force: true)
-        finished.appleKcal = await finishWorkout(summary: finished)
-        trainer.releaseControl()
 
-        let id = UUID()
+        // Legs and data first: free the trainer and save the ride before any
+        // HealthKit work, which can stall.
+        trainer.releaseControl()
+        let id = rideID
         let traceName = (try? TraceStore.write(session.trace, id: id)) ?? ""
         let context = container.mainContext
-        context.insert(SessionRecord(id: id, summary: finished, traceFile: traceName))
+        let record = SessionRecord(id: id, summary: finished, traceFile: traceName)
+        context.insert(record)
         try? context.save()
+        Checkpoint.clear()
         profiles.learned = session.updatedLearnedValues()
+
+        flushSamples(force: true)
+        let workout = self.workout, builder = self.builder, wasCollecting = collecting
+        self.workout = nil
+        self.builder = nil
+        collecting = false
         summary = finished
+        stage = .idle
+        log.info("ride saved; finishing workout")
+
+        // The workout belongs to this ride only, so a new ride started meanwhile is untouched.
+        if let apple = await finishWorkout(workout: workout, builder: builder, collecting: wasCollecting,
+                                           summary: finished, calorieMode: calorieMode) {
+            record.summaryJSON = (try? JSONEncoder().encode({ var s = finished; s.appleKcal = apple; return s }())) ?? record.summaryJSON
+            try? context.save()
+            if summary?.startDate == finished.startDate { summary?.appleKcal = apple }
+        }
+    }
+
+    /// A ride the app never got to end (crash, killed, battery): its last
+    /// checkpoint goes into history.
+    func recoverUnfinishedRide() {
+        guard stage == .idle, let checkpoint = Checkpoint.load() else { return }
+        let context = container.mainContext
+        let id = checkpoint.id
+        let existing = (try? context.fetch(FetchDescriptor<SessionRecord>(predicate: #Predicate { $0.id == id }))) ?? []
+        if existing.isEmpty {
+            context.insert(SessionRecord(id: id, summary: checkpoint.summary, traceFile: checkpoint.traceFile))
+            try? context.save()
+            log.info("recovered an unfinished ride of \(Int(checkpoint.summary.elapsed)) s")
+        }
+        Checkpoint.clear()
+    }
+
+    /// Once a minute: what `end()` would save, so a lost app loses at most a minute.
+    private func writeCheckpoint() {
+        guard var copy = session else { return }
+        let summary = copy.end(at: activeSeconds)
+        let traceName = (try? TraceStore.write(copy.trace, id: rideID)) ?? ""
+        Checkpoint.save(Checkpoint(id: rideID, summary: summary, traceFile: traceName))
     }
 
     private func lastZone2Power() -> Double? {
@@ -175,6 +231,14 @@ final class SessionEngine: NSObject {
                 next = next.advanced(by: interval)
                 try? await Task.sleep(until: next, clock: clock)
                 guard let self, !Task.isCancelled else { return }
+                // Suspended by the system: don't replay the gap as a burst of ticks on
+                // stale readings. The ride carries on from now, as after a pause.
+                let behind = clock.now - next
+                if behind > max(interval * 2, .seconds(2)) {
+                    log.error("ticks resumed \(String(describing: behind)) late; skipping the gap")
+                    self.errorMessage = "The watch paused Flås for \(Int(behind.components.seconds)) s."
+                    next = clock.now
+                }
                 if !self.isPaused { await self.tickOnce() }
             }
         }
@@ -200,7 +264,10 @@ final class SessionEngine: NSObject {
         react(to: snap.events, phase: snap.phase)
         if let power { pendingPower.append(power) }
         if let cadence { pendingCadence.append(cadence) }
-        if Int(activeSeconds) % 60 == 0 { burnHistory.append(snap.totalKcal) }
+        if Int(activeSeconds) % 60 == 0 {
+            burnHistory.append(snap.totalKcal)
+            writeCheckpoint()
+        }
         snapshot = snap
         snapshotDate = now
         flushSamples(force: false)
@@ -267,15 +334,13 @@ final class SessionEngine: NSObject {
     }
 
     /// Ends the workout and returns Apple's own total (active + basal) in shadow mode.
-    private func finishWorkout(summary: SessionSummary) async -> Double? {
+    private func finishWorkout(workout: HKWorkoutSession?, builder: HKLiveWorkoutBuilder?, collecting: Bool,
+                               summary: SessionSummary, calorieMode: CalorieMode) async -> Double? {
         guard let workout, let builder, collecting else {
             // Collection never began: close the session and keep the ride.
             workout?.end()
-            self.workout = nil
-            self.builder = nil
             return nil
         }
-        collecting = false
         workout.end()
         let end = Date.now
         do {
@@ -295,13 +360,9 @@ final class SessionEngine: NSObject {
                 if let active { apple = active + (basal ?? 0) }
             }
             _ = try await builder.finishWorkout()
-            self.workout = nil
-            self.builder = nil
             return apple
         } catch {
             errorMessage = "Workout could not be saved: \(error.localizedDescription)"
-            self.workout = nil
-            self.builder = nil
             return nil
         }
     }
@@ -352,6 +413,15 @@ final class SessionEngine: NSObject {
     fileprivate func workoutFailed(_ message: String) {
         errorMessage = message
     }
+
+    /// The system ended or stopped our workout without being asked: end the
+    /// ride too, which releases the trainer and saves it.
+    fileprivate func workoutEndedBySystem(_ session: HKWorkoutSession) {
+        guard isRunning, session === workout else { return }
+        log.error("workout ended by the system; ending the ride")
+        errorMessage = "The watch ended the workout, so Flås ended the ride."
+        Task { await end() }
+    }
 }
 
 extension SessionEngine: HKLiveWorkoutBuilderDelegate {
@@ -369,7 +439,14 @@ extension SessionEngine: HKLiveWorkoutBuilderDelegate {
 
 extension SessionEngine: HKWorkoutSessionDelegate {
     nonisolated func workoutSession(_ workoutSession: HKWorkoutSession, didChangeTo toState: HKWorkoutSessionState,
-                                    from fromState: HKWorkoutSessionState, date: Date) {}
+                                    from fromState: HKWorkoutSessionState, date: Date) {
+        guard toState == .ended || toState == .stopped else { return }
+        let id = ObjectIdentifier(workoutSession)
+        Task { @MainActor [weak self] in
+            guard let self, let current = self.workout, ObjectIdentifier(current) == id else { return }
+            self.workoutEndedBySystem(current)
+        }
+    }
 
     nonisolated func workoutSession(_ workoutSession: HKWorkoutSession, didFailWithError error: Error) {
         let message = error.localizedDescription

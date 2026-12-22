@@ -12,6 +12,12 @@ extension ZoneState {
 }
 
 enum Format {
+    /// Minutes without a leading zero: 0:40, 12:30.
+    static func shortClock(_ seconds: Double) -> String {
+        let total = max(Int(seconds), 0)
+        return String(format: "%d:%02d", total / 60, total % 60)
+    }
+
     /// Ride time in total minutes, as the drawings show it: 38:12, 60:00, 95:30.
     static func clock(_ seconds: Double) -> String {
         let total = max(Int(seconds), 0)
