@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<defs>
+<radialGradient id="fl-bg" cx="50%" cy="36%" r="80%"><stop offset="0" stop-color="#143652"/><stop offset="0.55" stop-color="#081420"/><stop offset="1" stop-color="#03060A"/></radialGradient>
+<linearGradient id="fl-ice" gradientUnits="userSpaceOnUse" x1="0" y1="330" x2="0" y2="820"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#9BE7FF"/></linearGradient>
+<filter id="fl-glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur in="SourceAlpha" stdDeviation="22" result="b"/><feFlood flood-color="#35C8FF" flood-opacity="0.75"/><feComposite in2="b" operator="in" result="g"/><feMerge><feMergeNode in="g"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<filter id="fl-soft" x="-20%" y="-200%" width="140%" height="500%"><feGaussianBlur stdDeviation="26"/></filter>
+</defs>
+<g id="ground">
+<rect width="1024" height="1024" fill="url(#fl-bg)"/>
+<ellipse cx="600" cy="1075" rx="520" ry="80" fill="#2FBBF2" opacity="0.42" filter="url(#fl-soft)"/>
+<path d="M-40,905 Q520,800 1070,640" fill="none" stroke="#49C8F5" stroke-width="3" opacity="0.28"/>
+<path d="M-40,985 Q560,900 1070,800" fill="none" stroke="#49C8F5" stroke-width="2" opacity="0.16"/>
+</g>
+</svg>

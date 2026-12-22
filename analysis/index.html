@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flås Zone 2 watch app</title>
+<meta name="claude:search" content="Product analysis for Flås, an Apple Watch cycling app that controls a Wahoo smart trainer and runs a heart-rate-held Zone 2 session. Covers a power-first calorie model, heart rate zones, the control loop, first-run data, a calorie projection, architecture and a build order. Includes nine watch screen mockups, a simulated session chart and a small calorie calculator.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* layout: one 68ch reading column; figures and the watch grid break out to 1040px */
+  --bg:#F3F5F2; --surface:#FFFFFF; --ink:#13201B; --muted:#586862; --line:#D8DFDA;
+  --accent:#0B7A5B; --accent-soft:#DCEEE7; --warn:#A45F00;
+  --chart-neutral:#93A39C; --chart-power:#257de0; --chart-hr:#dc3c3d;
+  --font-display:"Familjen Grotesk","Avenir Next","Segoe UI",sans-serif;
+  --font-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-mono:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0D1412; --surface:#151E1B; --ink:#E7EEEA; --muted:#94A49D; --line:#27332F;
+    --accent:#42C79C; --accent-soft:#163129; --warn:#E3A340;
+    --chart-neutral:#6E7F78; --chart-power:#338ced; --chart-hr:#eb6263;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0D1412; --surface:#151E1B; --ink:#E7EEEA; --muted:#94A49D; --line:#27332F;
+  --accent:#42C79C; --accent-soft:#163129; --warn:#E3A340;
+  --chart-neutral:#6E7F78; --chart-power:#338ced; --chart-hr:#eb6263;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:17px;line-height:1.6}
+main{max-width:1040px;margin:0 auto;padding:48px 20px 96px;display:flex;flex-direction:column;gap:56px}
+section,header{display:flex;flex-direction:column;gap:18px}
+.col{max-width:68ch}
+h1,h2,h3{font-family:var(--font-display);text-wrap:balance;margin:0;line-height:1.12;letter-spacing:-0.01em}
+h1{font-size:clamp(38px,6vw,60px);font-weight:700}
+h2{font-size:30px;font-weight:700;padding-top:20px;border-top:1px solid var(--line)}
+h3{font-size:20px;font-weight:600;margin-top:8px}
+p,ul,ol{margin:0}
+ul,ol{padding-left:1.25em;display:flex;flex-direction:column;gap:8px}
+.kicker{font-family:var(--font-mono);font-size:13px;color:var(--muted)}
+.lede{font-size:21px;line-height:1.5}
+a{color:var(--accent)}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+code,.mono{font-family:var(--font-mono);font-size:.88em}
+strong{font-weight:600}
+.note{color:var(--muted);font-size:15px}
+.short{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:22px 24px;display:flex;flex-direction:column;gap:12px}
+.short h3{margin:0}
+.formula{font-family:var(--font-mono);font-size:14px;line-height:1.7;background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:6px;padding:14px 16px;overflow-x:auto;white-space:pre}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.45}
+th,td{text-align:left;vertical-align:top;padding:10px 14px 10px 0;border-bottom:1px solid var(--line)}
+th{font-weight:600;color:var(--muted);font-size:13px;white-space:nowrap}
+td.num{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+figure{margin:0;display:flex;flex-direction:column;gap:12px}
+figcaption{font-size:14px;color:var(--muted);max-width:76ch}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:20px}
+svg{max-width:100%;height:auto;display:block}
+
+/* comparison bars */
+.barchart{--lab:clamp(96px,28%,170px);display:grid;grid-template-columns:var(--lab) 1fr;column-gap:14px;row-gap:14px;align-items:center;position:relative}
+.barchart .lab{font-size:14px;line-height:1.25}
+.barchart .lab small{display:block;color:var(--muted);font-size:12px}
+.track{position:relative;height:22px}
+.bar{position:absolute;left:0;top:1px;height:20px;border-radius:0 4px 4px 0;background:var(--chart-neutral)}
+.bar.flas{background:var(--accent)}
+.val{position:absolute;top:0;line-height:22px;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;padding-left:8px}
+.whisk{position:absolute;top:10px;height:2px;background:var(--ink)}
+.whisk::before,.whisk::after{content:"";position:absolute;top:-4px;width:2px;height:10px;background:var(--ink)}
+.whisk::before{left:0}.whisk::after{right:0}
+.overlay{position:absolute;top:0;bottom:0;right:0;left:calc(var(--lab) + 14px);pointer-events:none}
+.ref{position:absolute;left:59.9%;top:-6px;bottom:-6px;border-left:1.5px dashed var(--muted)}
+.reflabel{font-size:13px;color:var(--muted);margin-bottom:14px}
+.reflabel b{color:var(--ink);font-weight:600}
+
+/* calculator */
+.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px}
+.calc label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+.calc input{font:inherit;font-size:17px;font-variant-numeric:tabular-nums;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;width:100%}
+.out{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+.out div{display:flex;flex-direction:column;gap:2px}
+.out span{font-size:13px;color:var(--muted)}
+.out b{font-family:var(--font-display);font-size:26px;font-weight:600;font-variant-numeric:tabular-nums}
+.out .hi b{color:var(--accent)}
+
+/* sim chart */
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--muted)}
+.legend i{display:inline-block;width:16px;height:2px;vertical-align:middle;margin-right:6px}
+.readout{font-family:var(--font-mono);font-size:13px;color:var(--muted);min-height:1.4em}
+.simwrap{position:relative;display:flex;flex-direction:column;gap:4px;cursor:crosshair}
+.sim text{font-family:var(--font-body);font-size:11.5px;fill:var(--muted)}
+.sim .ink{fill:var(--ink)}
+
+/* watch mockups: always dark, their own fixed palette */
+.watches{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:36px 24px}
+.wfig{align-items:center;text-align:left}
+.wfig figcaption{max-width:250px}
+.wfig figcaption b{color:var(--ink);font-weight:600;display:block;font-family:var(--font-display);font-size:16px}
+.watch{width:236px;height:276px;border-radius:58px;background:linear-gradient(145deg,#3a3d42,#17191c);padding:14px;position:relative;box-shadow:0 10px 24px rgba(0,0,0,.22)}
+.watch::after{content:"";position:absolute;right:-7px;top:74px;width:8px;height:38px;border-radius:3px;background:#2a2c30}
+.screen{width:208px;height:248px;border-radius:46px;background:#000;color:#fff;position:relative;overflow:hidden;
+  font-family:ui-rounded,"SF Pro Rounded","SF Compact Rounded","Nunito",system-ui,sans-serif;
+  --g:#3BE38B;--a:#FFB52E;--b:#64D2FF;--r:#FF4D6A;--y:#FFE620;--d:#9A9AA0;--k:#1C1C1E;
+  padding:14px 16px 14px;display:flex;flex-direction:column;font-weight:700;line-height:1.05}
+.screen.tint-a{box-shadow:inset 0 0 0 3px var(--a)}
+.wh{display:flex;justify-content:space-between;align-items:center;font-size:12px;padding:0 6px;height:18px}
+.wh .clock{color:var(--d)}
+.chip{font-size:11px;letter-spacing:.04em;padding:2px 7px;border-radius:9px;background:rgba(59,227,139,.18);color:var(--g)}
+.chip.a{background:rgba(255,181,46,.2);color:var(--a)}
+.chip.n{background:#232326;color:#fff}
+.gauge{position:relative;margin-top:-14px;height:150px}
+.gauge svg{position:absolute;inset:0}
+.gauge .c{position:absolute;left:0;right:0;top:54px;text-align:center}
+.gauge .hr{font-size:54px;font-weight:800;letter-spacing:-.02em}
+.gauge .sub{font-size:10px;color:var(--d);margin-top:2px;letter-spacing:.03em}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:auto}
+.duo div{background:var(--k);border-radius:14px;padding:7px 8px;white-space:nowrap}
+.duo b{font-size:20px;font-weight:800;display:block}
+.duo span{font-size:10px;color:var(--d);letter-spacing:.04em}
+.up{color:var(--g)}.dn{color:var(--a)}
+.big{font-size:46px;font-weight:800;letter-spacing:-.02em}
+.unit{font-size:12px;color:var(--d);letter-spacing:.04em}
+.row{display:flex;align-items:baseline;gap:6px}
+.rows{display:flex;flex-direction:column;gap:5px;padding:6px 6px 0}
+.rows .r{display:flex;justify-content:space-between;align-items:baseline;font-size:13px}
+.rows .r span{color:var(--d);font-size:11px;letter-spacing:.03em}
+.rows .r b{font-size:19px;font-weight:800}
+.ov{padding:10px 8px 0;display:flex;flex-direction:column;gap:1px}
+.ov .t{color:var(--y);font-size:34px;font-weight:800}
+.ov .l{display:flex;align-items:center;gap:6px;color:var(--b);font-size:30px;font-weight:800}
+.ov .l small{font-size:10px;line-height:1.05;letter-spacing:.03em}
+.ticker{margin-top:auto;background:var(--k);border-radius:14px;padding:7px 12px;display:flex;justify-content:space-between;align-items:baseline;min-height:36px}
+.ticker b{font-size:19px;color:var(--g)}
+.ticker span{font-size:10px;color:var(--d);letter-spacing:.04em}
+.dots{display:flex;gap:4px;justify-content:center;margin-top:6px}
+.dots i{width:5px;height:5px;border-radius:50%;background:#444}.dots i.on{background:#fff}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding-top:6px}
+.btns div{border-radius:16px;padding:10px 0;text-align:center;font-size:14px;background:var(--k)}
+.btns .p{background:rgba(255,230,32,.2);color:var(--y)}
+.btns .e{background:rgba(255,77,106,.22);color:var(--r)}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--k);border-radius:12px;padding:3px;font-size:12px;text-align:center;margin-top:6px}
+.seg span{padding:6px 0;border-radius:9px;color:var(--d)}
+.seg .on{background:#3a3a3e;color:#fff}
+.step{display:grid;grid-template-columns:38px 1fr 38px;align-items:center;text-align:center;background:var(--k);border-radius:16px;margin-top:6px;padding:4px}
+.step i{font-style:normal;font-size:22px;background:#2c2c30;border-radius:12px;padding:4px 0}
+.step b{font-size:20px}.step small{display:block;font-size:10px;color:var(--d);letter-spacing:.04em}
+.stat{font-size:11px;color:var(--d);text-align:center;margin-top:auto}
+.stat em{font-style:normal;color:var(--g)}
+.zl{display:flex;flex-direction:column;gap:4px;padding:8px 4px 0}
+.zl div{display:grid;grid-template-columns:24px 1fr auto;align-items:center;gap:6px;font-size:13px;padding:4px 8px;border-radius:10px}
+.zl div i{height:8px;border-radius:4px;display:block}
+.zl .on{background:rgba(59,227,139,.16)}
+.zl span{color:var(--d);font-size:11px}
+.cta{margin-top:auto;background:var(--g);color:#00210f;border-radius:16px;text-align:center;padding:9px 0;font-size:14px}
+.split{height:10px;border-radius:5px;overflow:hidden;display:flex;gap:2px;margin:4px 6px 0}
+.split i{display:block;height:100%}
+.tiny{font-size:10px;color:var(--d);letter-spacing:.03em;padding:3px 6px 0;line-height:1.3;font-weight:600}
+@media (max-width:420px){body{font-size:16px}.lede{font-size:19px}h2{font-size:26px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <p class="kicker">Flås · product analysis · 22 December 2026</p>
+  <h1>Flås: Zone 2 run from the wrist</h1>
+  <p class="lede col">A standalone Apple Watch app that connects straight to the Wahoo trainer, reads heart rate from the watch itself, and holds you in Zone 2 by steering the trainer's ERG target. Calories come from measured power first, with heart rate as the correcting signal.</p>
+  <div class="short col">
+    <h3>The short version</h3>
+    <ul>
+      <li><strong>Both of today's calorie numbers are probably low.</strong> Wahoo's 655 is your mechanical work in kilojoules printed as Cal. Apple's 570 total would need a body that is 26% efficient, which is past what people manage. A realistic total for the watch's hour is about 715 kcal, somewhere in 670 to 750.</li>
+      <li><strong>Feeding heart rate to the Wahoo would not have changed its number.</strong> The gap comes from two different models, one power-only and one heart-rate-only. Flås uses both signals for what each is good at.</li>
+      <li><strong>The watch can do the whole job alone:</strong> Bluetooth to the trainer, heart rate from its own sensor, its own calorie samples written to Health so the rings use them. No phone or network needed.</li>
+      <li><strong>First thing to build</strong> is a small spike that proves the watch can set ERG watts on your trainer. Everything else is ordinary engineering after that.</li>
+    </ul>
+    <p class="note">Written from your three screenshots. The earlier Flås project is on your computer, which this cloud session cannot reach, so nothing here is reconciled with it yet.</p>
+  </div>
+</header>
+
+<section>
+  <h2>What today's ride says</h2>
+  <div class="col" style="display:flex;flex-direction:column;gap:14px">
+    <p>Both screens were photographed at 18:12. The Wahoo app was at 1:04:29 and 653 Cal; the watch was at 60:08. So the watch started about 4:20 later, during the 100 W warm-up, and missed roughly 26 kJ of work. Inside the watch's hour the trainer measured about <strong>627 kJ</strong> at the pedals.</p>
+    <p>That figure is the anchor. 627 kJ is 150 kcal of mechanical energy, and a human body turns only about a fifth of what it burns into pedal work. Published gross efficiency for cyclists sits around 18 to 23%, with elite riders touching 25%.</p>
+  </div>
+  <figure>
+    <div class="panel">
+      <p class="reflabel">Total energy for the same 60 minutes, kcal. Dashed line: <b>599</b>, the least a body could burn to deliver 627 kJ, at 25% efficiency.</p>
+      <div class="barchart" role="img" aria-label="Bar chart. Apple Watch active 464, Apple Watch total 570, Wahoo rule 627, Flås model about 715 with a range of 666 to 749 kcal. A reference line at 599 marks the 25 percent efficiency floor.">
+        <div class="lab">Apple Watch, active<small>total minus resting</small></div>
+        <div class="track" title="Apple Watch active: 464 kcal"><div class="bar" style="width:46.4%"></div><div class="val" style="left:46.4%">464</div></div>
+        <div class="lab">Apple Watch, total<small>heart-rate model</small></div>
+        <div class="track" title="Apple Watch total: 570 kcal. Implies 26% efficiency."><div class="bar" style="width:57%"></div><div class="val" style="left:57%">570</div></div>
+        <div class="lab">Wahoo rule<small>1 kJ of work = 1 kcal</small></div>
+        <div class="track" title="Wahoo rule on the same hour: 627 kcal. Assumes 23.9% efficiency."><div class="bar" style="width:62.7%"></div><div class="val" style="left:62.7%">627</div></div>
+        <div class="lab">Flås model<small>power first · range 670–750</small></div>
+        <div class="track" title="Flås model: about 715 kcal, range 666 to 749"><div class="bar flas" style="width:71.5%"></div><div class="whisk" style="left:66.6%;width:8.3%"></div><div class="val" style="left:74.9%">≈ 715</div></div>
+        <div class="overlay"><div class="ref"></div></div>
+      </div>
+    </div>
+    <figcaption>Apple's total lands below the physical floor for the work the trainer measured. Wahoo's rule clears it, but only by assuming an efficiency at the top of the trained range.</figcaption>
+  </figure>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Source</th><th>Window</th><th>Reads</th><th>What the number is</th></tr></thead>
+      <tbody>
+        <tr><td>Wahoo app</td><td class="num">1:04:45</td><td class="num">655 Cal</td><td>169 W × 3,885 s = 657 kJ of work, relabelled 1 kJ = 1 kcal. That convention assumes 23.9% efficiency. Heart rate plays no part, which is why the missing strap made no difference.</td></tr>
+        <tr><td>Apple Watch, total</td><td class="num">60:08</td><td class="num">570 Cal</td><td>A heart-rate model with no knowledge of power. 150 kcal of work out of 570 burned implies 26% efficiency.</td></tr>
+        <tr><td>Apple Watch, active</td><td class="num">60:08</td><td class="num">464 Cal</td><td>Total minus Apple's resting estimate of 106 Cal for the hour, about 2,540 a day. This is the number the Move ring gets.</td></tr>
+        <tr><td>Flås model</td><td class="num">60:08</td><td class="num">≈ 715 kcal</td><td>627 kJ through a body-mass and cadence aware efficiency model. The band is the spread between people, not sensor noise.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="col" style="display:flex;flex-direction:column;gap:14px">
+    <p>Why Apple reads low for you: its estimate climbs with heart rate, and yours is low for the power. The watch showed 113 bpm while you were still turning about 150 W. A fit heart gets undercounted by any heart-rate-only model.</p>
+    <p>Your power trace also shows the ERG target stepped up by hand through the hour, roughly 170 → 175 → 180 → 190 → 200 W. That manual chase is the part Flås automates.</p>
+  </div>
+</section>
+
+<section>
+  <h2>The calorie model</h2>
+  <div class="col" style="display:flex;flex-direction:column;gap:14px">
+    <p>The trainer measures work to within a couple of percent. Nothing else in the chain is that good, so power is the measurement and everything else is a correction on top of it.</p>
+    <ol>
+      <li><strong>Work.</strong> Integrate trainer power once a second. This is exact to the trainer's ±1–2%.</li>
+      <li><strong>Oxygen cost.</strong> Convert power to oxygen uptake with a model that knows your mass and cadence. Version one uses the ACSM leg-cycling equation; the mass term covers resting burn plus the cost of just moving your legs.</li>
+      <li><strong>Energy per litre.</strong> Convert oxygen to kcal with the Weir equation. The fuel mix (RER) comes from where you sit relative to your zones, about 0.85 to 0.90 in Zone 2.</li>
+      <li><strong>Active versus total.</strong> Subtract resting burn from lean mass (Katch–McArdle). This is where body fat percentage earns its place on the first-run form.</li>
+      <li><strong>Heart rate as the correction.</strong> Heart rate fills the gaps power cannot see: coasting, time off the bike, a dropped Bluetooth link, heat and late-session drift. It also drives the fat and carbohydrate split and flags a day when the two signals disagree by more than usual.</li>
+    </ol>
+  </div>
+  <div class="formula col">work_kJ    = Σ P(t) · 1 s / 1000
+VO2_L/min  = (10.8 · P + 7 · mass_kg) / 1000        ACSM, 50–200 W
+kcal/min   = VO2 · (3.941 + 1.106 · RER)             Weir
+RMR_kcal/d = 370 + 21.6 · lean_mass_kg               Katch–McArdle
+active     = total − RMR · duration</div>
+
+  <figure class="col">
+    <div class="panel">
+      <h3 style="margin:0 0 14px">Try it with your own numbers</h3>
+      <form id="calc" class="calc" autocomplete="off">
+        <label for="c-power">Average power, W<input id="c-power" type="number" inputmode="decimal" value="169" min="30" max="500" step="1"></label>
+        <label for="c-min">Duration, minutes<input id="c-min" type="number" inputmode="decimal" value="64.75" min="1" max="600" step="0.25"></label>
+        <label for="c-mass">Body mass, kg<input id="c-mass" type="number" inputmode="decimal" value="85" min="35" max="200" step="0.5"></label>
+        <label for="c-fat">Body fat, %<input id="c-fat" type="number" inputmode="decimal" value="20" min="4" max="55" step="0.5"></label>
+      </form>
+      <div class="out" aria-live="polite">
+        <div><span>Work at the pedals</span><b id="o-work">–</b></div>
+        <div><span>Wahoo rule</span><b id="o-wahoo">–</b></div>
+        <div class="hi"><span>Flås total</span><b id="o-total">–</b></div>
+        <div class="hi"><span>Flås active</span><b id="o-active">–</b></div>
+        <div><span>Implied efficiency</span><b id="o-ge">–</b></div>
+        <div><span>Rate</span><b id="o-rate">–</b></div>
+      </div>
+    </div>
+    <figcaption>Prefilled with today's full Wahoo session. Body mass and fat are placeholders; set your own. RER fixed at 0.88.</figcaption>
+  </figure>
+
+  <h3>Where the remaining error lives</h3>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Term</th><th>Comes from</th><th>Typical error</th><th>What Flås does about it</th></tr></thead>
+      <tbody>
+        <tr><td>Mechanical work</td><td>Trainer power</td><td class="num">±1–2%</td><td>Prompt a spin-down calibration now and then.</td></tr>
+        <tr><td>Efficiency</td><td>Mass and cadence model</td><td class="num">±6–8%</td><td>This is the one that matters and it differs between people. Show totals with a band. One lab test with gas exchange pins it for good, so the profile has a field for a measured value.</td></tr>
+        <tr><td>Fuel mix</td><td>Intensity against zones</td><td class="num">±2% on kcal</td><td>Small effect on kcal, large on grams. Fat and carbohydrate grams are labelled as estimates.</td></tr>
+        <tr><td>Resting burn</td><td>Lean mass</td><td class="num">≈ ±1% of total</td><td>Only moves the active and total split.</td></tr>
+        <tr><td>Time without power</td><td>Heart-rate model</td><td class="num">±20% of a small slice</td><td>Marked in the summary as heart-rate estimated.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="col">An honest claim for version one is total energy within about 7%, against 20% or worse for heart rate alone. For the first few weeks Flås should run in a shadow mode that records Apple's estimate, the Wahoo rule and its own figure side by side, so the difference is visible before it takes over the rings.</p>
+</section>
+
+<section>
+  <h2>Heart rate zones without an LLM</h2>
+  <p class="col">Zones start static and get corrected by evidence from your own rides. All of it is arithmetic that runs on the watch. Each method below replaces the one above it when its data exists.</p>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Step</th><th>Method</th><th>Needs</th><th>Zone 2 is</th><th>Quality</th></tr></thead>
+      <tbody>
+        <tr><td class="num">0</td><td>Age formula</td><td>Date of birth</td><td>60–70% of reserve, max HR = 208 − 0.7 × age</td><td>Weak. Max HR varies ±10 bpm at any age. Fallback only.</td></tr>
+        <tr><td class="num">1</td><td>Heart rate reserve</td><td>Resting HR and highest HR seen in a year of Health workouts</td><td>60–70% of (max − rest) + rest</td><td>Good default. Day-one method for most people.</td></tr>
+        <tr><td class="num">2</td><td>Known thresholds</td><td>Your LTHR or lab values, typed in</td><td>81–89% of LTHR</td><td>Best static option if you have them.</td></tr>
+        <tr><td class="num">3</td><td>Drift check</td><td>Any steady ride of 45 min or more</td><td>Ceiling nudged ±2 bpm from how far HR drifted against power</td><td>Self-correcting. Under about 3.5% drift the ceiling was safe; over 5% it was too high.</td></tr>
+        <tr><td class="num">4</td><td>Guided ramp test</td><td>20 minutes, hard</td><td>Rebuilt from measured max HR and peak power</td><td>Optional. Also gives an FTP estimate (75% of best minute).</td></tr>
+        <tr><td class="num">5</td><td>Beat-to-beat threshold</td><td>A chest strap</td><td>Aerobic threshold from DFA α1</td><td>Later. The watch's own sensor does not give live beat intervals.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="col">Two cheap extras feed step 3. A talk-test prompt at the end of each warm-up step asks whether you could speak in full sentences, one tap. And every held session logs the power you needed for the target heart rate, which becomes the fitness trend described further down.</p>
+</section>
+
+<section>
+  <h2>The Zone 2 program</h2>
+  <div class="col" style="display:flex;flex-direction:column;gap:14px">
+    <p>You pick a duration and press start. The session has three phases and you never touch the trainer.</p>
+    <ol>
+      <li><strong>Warm-up that doubles as measurement.</strong> Three steps of three minutes at rising power. The heart rate at the end of each step gives today's slope in bpm per watt, which sets the controller gain and the first target.</li>
+      <li><strong>Hold.</strong> The controller sets ERG watts so heart rate sits on target, by default two thirds of the way up Zone 2. As drift builds, power comes down a watt or two at a time.</li>
+      <li><strong>Cool-down.</strong> Five minutes easing off, with the drop in heart rate over the first 60 seconds recorded as a recovery number.</li>
+    </ol>
+  </div>
+  <figure>
+    <div class="panel">
+      <div class="legend"><span><i style="background:var(--chart-hr)"></i>Heart rate, bpm</span><span><i style="background:var(--chart-power)"></i>ERG target set by the controller, W</span><span><i style="background:var(--accent);opacity:.35;height:8px"></i>Zone 2</span></div>
+      <div class="simwrap" id="simwrap">
+        <svg id="sim-hr" class="sim" viewBox="0 0 760 200" role="img" aria-label="Simulated heart rate over a 60 minute session, rising through three warm-up steps then held at 133 bpm inside Zone 2 until a cool-down at 55 minutes."></svg>
+        <svg id="sim-p" class="sim" viewBox="0 0 760 150" role="img" aria-label="Simulated ERG target: 90, 125 and 155 watts in the warm-up, 179 watts at the start of the hold, falling to 162 watts by minute 55 as heart rate drift is absorbed."></svg>
+      </div>
+      <p class="readout" id="sim-read">Simulated session. Move across the chart to read values.</p>
+    </div>
+    <figcaption>Simulated, not recorded: the controller below run against a first-order heart model (35 s time constant, 0.33 bpm per watt, 0.13 bpm per minute of drift). Heart rate holds; power gives way by about 17 W over the hold. That sag is why the calorie projection has to follow the trajectory.</figcaption>
+  </figure>
+  <h3>The controller</h3>
+  <ul class="col">
+    <li><strong>Slow by design.</strong> Heart rate takes 30 to 60 seconds to answer a change in power, and the watch reports it about every five seconds. The loop runs every 15 seconds on a 30-second average.</li>
+    <li><strong>Incremental PI with a learned gain.</strong> No change inside ±1 bpm of target. Otherwise at most 3 W per step, about 12 W a minute, so a correction never feels like a jolt.</li>
+    <li><strong>Feed-forward start.</strong> The first hold target comes from the warm-up slope, or from your last session if the warm-up was noisy.</li>
+    <li><strong>Hold-power mode.</strong> The alternative for testing days: fixed watts, with heart rate only watched and a cap that trims 5 W if you sit above the ceiling for 90 seconds.</li>
+  </ul>
+  <h3>Guards</h3>
+  <ul class="col">
+    <li><strong>Cadence collapse.</strong> In ERG mode, slowing your legs makes the trainer clamp harder. Below 60 rpm for five seconds Flås drops the target 30% and ramps back when you are spinning again.</li>
+    <li><strong>Lost heart rate.</strong> Freeze power where it is, tap the wrist, resume when readings return. After two minutes fall back to hold-power.</li>
+    <li><strong>Runaway heart rate.</strong> Above the Zone 3 ceiling for 20 seconds: cut power 15% immediately, regardless of the loop.</li>
+    <li><strong>Lost trainer.</strong> Reconnect in the background, keep the workout and calories running on the heart-rate model, and say so on screen.</li>
+    <li><strong>Hard limits.</strong> Target power is clamped to a range set from your profile, whatever the controller asks for.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>What to ask on first launch</h2>
+  <p class="col">Typing on a watch is miserable, so the first run reads everything it can from Health and asks you to confirm. Anything missing gets a Digital Crown picker.</p>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Field</th><th>Where it comes from</th><th>Used for</th></tr></thead>
+      <tbody>
+        <tr><td>Age, sex</td><td>Health</td><td>Fallback max HR, resting-burn cross-check</td></tr>
+        <tr><td>Height, weight</td><td>Health, re-read before every session</td><td>Oxygen-cost model, power limits</td></tr>
+        <tr><td>Body fat %</td><td>Health if a scale writes it; otherwise a picker, or the tape method (neck, waist, height)</td><td>Lean mass → resting burn → active versus total</td></tr>
+        <tr><td>Resting heart rate</td><td>Health, 30-day median</td><td>Zones by heart rate reserve</td></tr>
+        <tr><td>Max heart rate</td><td>Highest value in a year of Health workouts, shown for confirmation; editable</td><td>Zones, runaway guard</td></tr>
+        <tr><td>LTHR, FTP, lab efficiency</td><td>Optional, typed</td><td>Better zones, tighter calorie band</td></tr>
+        <tr><td>Heart-rate-altering medication</td><td>One yes/no question</td><td>If yes, default to hold-power mode and anchor zones on power and the talk test</td></tr>
+        <tr><td>Hours of riding a week</td><td>Picker</td><td>Starting guess for warm-up power and session length</td></tr>
+        <tr><td>Trainer</td><td>Bluetooth scan</td><td>Remembered; supported power range read from the device</td></tr>
+        <tr><td>Session defaults</td><td>Picker</td><td>Duration, and where in Zone 2 to sit: low, middle, high</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section>
+  <h2>Watch screens</h2>
+  <p class="col">A vertical stack turned with the Digital Crown, the way the Workout app does it. The first screen answers one question at a glance from the handlebars: am I in zone, and what is the trainer doing about it. Values are examples at minute 38 of a 60-minute hold.</p>
+  <div class="watches">
+
+    <figure class="wfig">
+      <div class="watch"><div class="screen">
+        <div class="wh"><span class="chip">Z2 HOLD</span><span class="clock">17:46</span></div>
+        <div class="gauge">
+          <svg viewBox="0 0 208 150" aria-hidden="true">
+            <g fill="none" stroke-width="10" transform="rotate(150 104 100)">
+              <circle cx="104" cy="100" r="82" pathLength="360" stroke="#2c4a5a" stroke-dasharray="99 261"/>
+              <circle cx="104" cy="100" r="82" pathLength="360" stroke="#3BE38B" stroke-dasharray="60.4 299.6" stroke-dashoffset="-101.8"/>
+              <circle cx="104" cy="100" r="82" pathLength="360" stroke="#5a4520" stroke-dasharray="75.8 284.2" stroke-dashoffset="-164.2"/>
+            </g>
+            <g transform="rotate(284.4 104 100)"><circle cx="186" cy="100" r="8" fill="#fff" stroke="#000" stroke-width="3"/></g>
+          </svg>
+          <div class="c"><div class="hr">133</div><div class="sub">TARGET 133 · Z2 126–139</div></div>
+        </div>
+        <div class="duo"><div><b>176<small style="font-size:12px"> W</small> <small class="up" style="font-size:12px">▲2</small></b><span>ERG TARGET</span></div><div><b>38:12</b><span>OF 60:00</span></div></div>
+      </div></div>
+      <figcaption><b>1. Zone</b>The home screen. The dot rides the arc; green is Zone 2. Bottom left shows what the controller just did to the trainer.</figcaption>
+    </figure>
+
+    <figure class="wfig">
+      <div class="watch"><div class="screen tint-a">
+        <div class="wh"><span class="chip a">EASING</span><span class="clock">17:51</span></div>
+        <div class="gauge">
+          <svg viewBox="0 0 208 150" aria-hidden="true">
+            <g fill="none" stroke-width="10" transform="rotate(150 104 100)">
+              <circle cx="104" cy="100" r="82" pathLength="360" stroke="#2c4a5a" stroke-dasharray="99 261"/>
+              <circle cx="104" cy="100" r="82" pathLength="360" stroke="#1f6b45" stroke-dasharray="60.4 299.6" stroke-dashoffset="-101.8"/>
+              <circle cx="104" cy="100" r="82" pathLength="360" stroke="#FFB52E" stroke-dasharray="75.8 284.2" stroke-dashoffset="-164.2"/>
+            </g>
+            <g transform="rotate(327.6 104 100)"><circle cx="186" cy="100" r="8" fill="#fff" stroke="#000" stroke-width="3"/></g>
+          </svg>
+          <div class="c"><div class="hr" style="color:var(--a)">142</div><div class="sub">3 OVER ZONE · 0:40</div></div>
+        </div>
+        <div class="duo"><div><b>168<small style="font-size:12px"> W</small> <small class="dn" style="font-size:12px">▼6</small></b><span>ERG TARGET</span></div><div><b>43:05</b><span>OF 60:00</span></div></div>
+      </div></div>
+      <figcaption><b>2. Zone, drifting high</b>State is carried by the amber edge, the chip and a wrist tap, so it reads without focusing on digits. Blue edge for below zone.</figcaption>
+    </figure>
+
+    <figure class="wfig">
+      <div class="watch"><div class="screen">
+        <div class="wh"><span class="chip n">BURN</span><span class="clock">17:46</span></div>
+        <div style="padding:4px 6px 0">
+          <div class="row"><span class="big">441</span><span class="unit">KCAL TOTAL<br>372 ACTIVE</span></div>
+          <div class="row" style="margin-top:2px"><b style="font-size:20px;color:var(--g)">716</b><span class="unit">KCAL/H NOW</span><b style="font-size:20px;margin-left:6px">702</b><span class="unit">HOUR PACE</span></div>
+        </div>
+        <svg viewBox="0 0 196 78" style="margin-top:6px" aria-hidden="true">
+          <line x1="6" y1="70" x2="190" y2="70" stroke="#333" stroke-width="1"/>
+          <polygon points="123,33.5 190,9.2 190,15.9" fill="#3BE38B" opacity=".22"/>
+          <polyline points="6,70 33.6,64 123,33.5" fill="none" stroke="#fff" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+          <line x1="123" y1="33.5" x2="190" y2="12.5" stroke="#3BE38B" stroke-width="2" stroke-dasharray="4 4"/>
+          <circle cx="123" cy="33.5" r="4.5" fill="#fff" stroke="#000" stroke-width="2"/>
+          <circle cx="190" cy="12.5" r="4" fill="#3BE38B" stroke="#000" stroke-width="2"/>
+        </svg>
+        <div class="row" style="justify-content:space-between;padding:2px 6px 0"><span class="unit">FINISH 60:00</span><b style="font-size:17px">≈ 695 <span style="color:var(--d);font-size:12px">± 40</span></b></div>
+      </div></div>
+      <figcaption><b>3. Burn</b>Burned so far, the rate right now, and where the session lands if the current trend continues. The cone is the uncertainty.</figcaption>
+    </figure>
+
+    <figure class="wfig">
+      <div class="watch"><div class="screen">
+        <div class="wh"><span class="chip">Z2</span><span class="clock">17:46</span></div>
+        <div class="ov">
+          <div class="t">38:12.46</div>
+          <div class="l">372 <small>ACTIVE<br>CAL</small></div>
+          <div class="l">441 <small>TOTAL<br>CAL</small></div>
+          <div class="l" style="color:#fff">133 <span style="color:var(--r);font-size:20px">♥</span></div>
+        </div>
+        <div class="ticker" id="ticker"><b id="tk-v">716</b><span id="tk-l">KCAL/H NOW</span></div>
+        <div class="dots"><i></i><i></i><i></i><i class="on"></i><i></i><i></i></div>
+      </div></div>
+      <figcaption><b>4. Overview with a rotating slot</b>The layout you already know from the Workout app. The bottom slot cycles every few seconds through rate, finish projection, power, drift and fat burned. This one is live.</figcaption>
+    </figure>
+
+    <figure class="wfig">
+      <div class="watch"><div class="screen">
+        <div class="wh"><span class="chip n">ENGINE</span><span class="clock">17:46</span></div>
+        <div class="rows">
+          <div class="r"><span>POWER · 3 S</span><b>176 W</b></div>
+          <div class="r"><span>CADENCE</span><b>88 rpm</b></div>
+          <div class="r"><span>WATTS PER BEAT</span><b>1.32</b></div>
+          <div class="r"><span>DRIFT</span><b style="color:var(--g)">2.1%</b></div>
+        </div>
+        <svg viewBox="0 0 196 22" style="margin-top:4px" aria-hidden="true">
+          <rect x="6" y="8" width="129" height="6" rx="3" fill="#1f6b45"/><rect x="137" y="8" width="53" height="6" rx="3" fill="#5a4520"/>
+          <circle cx="83.3" cy="11" r="6" fill="#fff" stroke="#000" stroke-width="2"/>
+        </svg>
+        <div class="tiny" style="display:flex;justify-content:space-between"><span>0</span><span style="margin-left:52px">3.5% LIMIT</span><span>5%</span></div>
+        <div class="stat" style="text-align:left;padding:0 6px">Z2 power <em>174 W</em>, up 5</div>
+      </div></div>
+      <figcaption><b>5. Engine</b>How well the aerobic system is holding up: power per heartbeat, and how far the second half has drifted from the first.</figcaption>
+    </figure>
+
+    <figure class="wfig">
+      <div class="watch"><div class="screen">
+        <div class="wh"><span class="chip n">CONTROL</span><span class="clock">17:46</span></div>
+        <div class="btns"><div class="p">Pause</div><div class="e">End</div></div>
+        <div class="seg"><span class="on">Hold HR</span><span>Hold watts</span></div>
+        <div class="step"><i>−</i><div><b>133</b><small>TARGET BPM</small></div><i>+</i></div>
+        <div class="stat">KICKR <em>● connected</em> · 176 W</div>
+      </div></div>
+      <figcaption><b>6. Control</b>Swipe right from any screen. The crown also nudges the target one beat at a time, or 5 W in hold-watts mode.</figcaption>
+    </figure>
+
+    <figure class="wfig">
+      <div class="watch"><div class="screen">
+        <div class="wh"><span style="font-size:13px">Your numbers</span><span class="clock">1 / 4</span></div>
+        <div class="rows" style="gap:4px">
+          <div class="r"><span>WEIGHT · HEALTH</span><b style="font-size:16px">85.0 kg</b></div>
+          <div class="r"><span>HEIGHT · HEALTH</span><b style="font-size:16px">182 cm</b></div>
+          <div class="r"><span>BODY FAT · SET</span><b style="font-size:16px;color:var(--a)">20 %</b></div>
+          <div class="r"><span>RESTING HR · 30 D</span><b style="font-size:16px">52</b></div>
+          <div class="r"><span>MAX HR · SEEN</span><b style="font-size:16px">176</b></div>
+        </div>
+        <div class="cta">Looks right</div>
+      </div></div>
+      <figcaption><b>7. First run</b>Prefilled from Health with the source shown. Amber marks the one value that needs you. Tap any row to change it with the crown.</figcaption>
+    </figure>
+
+    <figure class="wfig">
+      <div class="watch"><div class="screen">
+        <div class="wh"><span style="font-size:13px">Your zones</span><span class="clock">3 / 4</span></div>
+        <div class="zl">
+          <div><b>Z5</b><i style="background:#FF4D6A;width:38%"></i><span>164–176</span></div>
+          <div><b>Z4</b><i style="background:#FF8A3D;width:52%"></i><span>151–163</span></div>
+          <div><b>Z3</b><i style="background:#FFB52E;width:66%"></i><span>140–150</span></div>
+          <div class="on"><b style="color:var(--g)">Z2</b><i style="background:#3BE38B;width:80%"></i><span style="color:#fff">126–139</span></div>
+          <div><b>Z1</b><i style="background:#64D2FF;width:100%"></i><span>114–125</span></div>
+        </div>
+        <div class="stat">Heart rate reserve · refines as you ride</div>
+      </div></div>
+      <figcaption><b>8. Zones</b>Shows the result and names the method, so you can tell a guess from a measurement.</figcaption>
+    </figure>
+
+    <figure class="wfig">
+      <div class="watch"><div class="screen">
+        <div class="wh"><span style="font-size:13px">Zone 2 · 60:00</span><span class="clock">18:09</span></div>
+        <div style="padding:4px 6px 0">
+          <div class="row"><span class="big" style="font-size:40px">712</span><span class="unit">KCAL ± 5%<br>618 ACTIVE</span></div>
+        </div>
+        <div class="split"><i style="width:41%;background:#FFB52E"></i><i style="width:59%;background:#64D2FF"></i></div>
+        <div class="tiny">EST. FAT 32 g · CARB 105 g</div>
+        <div class="rows" style="gap:3px">
+          <div class="r"><span>IN ZONE</span><b style="font-size:16px">49:40</b></div>
+          <div class="r"><span>WORK</span><b style="font-size:16px">627 kJ</b></div>
+          <div class="r"><span>DRIFT</span><b style="font-size:16px;color:var(--g)">3.1%</b></div>
+        </div>
+        <div class="tiny" style="margin-top:auto;text-align:center">Wahoo 627 · HR-only ≈ 570</div>
+      </div></div>
+      <figcaption><b>9. Summary</b>The total with its band, the fuel split, and the two other estimates for comparison while shadow mode is on.</figcaption>
+    </figure>
+
+  </div>
+  <ul class="col">
+    <li><strong>Rotate a slot, not the whole screen.</strong> Auto-advancing full pages means the thing you glanced for may have just left. Rotating one slot gives the variety without that. Full auto-cycle can be a setting.</li>
+    <li><strong>Wrist-down state.</strong> The always-on view keeps heart rate, the zone arc and elapsed time, dimmed and updated once a second.</li>
+    <li><strong>Three haptics you can tell apart.</strong> One tap when the controller changes power, two when you leave the zone, a long buzz for a guard.</li>
+    <li><strong>The phone on the bars.</strong> Your photo shows the phone mounted as the display. Workout mirroring lets a later iPhone companion show the same live session in large type with no second Bluetooth link to the trainer.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>The calorie projection</h2>
+  <div class="col" style="display:flex;flex-direction:column;gap:14px">
+    <p>Three numbers, each answering a different question.</p>
+    <ul>
+      <li><strong>Now</strong> is the metabolic rate from the last 30 seconds of power, in kcal per hour. It moves when the controller moves.</li>
+      <li><strong>Hour pace</strong> is what a full 60 minutes comes to: everything burned so far plus a forecast of the minutes left in the hour. After the first hour it becomes the trailing 60 minutes.</li>
+      <li><strong>Finish</strong> is the projected total at the planned end, including the known cool-down.</li>
+    </ul>
+    <p>The forecast is where trajectory comes in. In hold-HR mode power sags as drift builds, so projecting today's current rate flat would overshoot. Flås fits the sag over the last ten minutes with a robust slope, damps it so it flattens out, and integrates the resulting power path through the same calorie model.</p>
+  </div>
+  <div class="formula col">P̂(t+h)     = P_now − sag · (1 − φ^h) / (1 − φ)        sag: Theil–Sen slope, W/min; φ ≈ 0.97
+finish      = burned + Σ kcal(P̂) over the plan remaining
+band        = ± model (efficiency, fixed %) ⊕ forecast (residual σ · √h)</div>
+  <p class="col">The band is widest early and closes as the session runs. In the first minutes there is no trend to fit, so the forecast leans on your previous sessions at the same target and shifts to today's data as it accumulates.</p>
+</section>
+
+<section>
+  <h2>Insights worth building next</h2>
+  <ul class="col">
+    <li><strong>Zone 2 power trend.</strong> The watts you needed to hold the same heart rate, session over session. This is the clearest picture of aerobic fitness the app can give, and holding heart rate constant is what makes it comparable.</li>
+    <li><strong>Drift as a readiness signal.</strong> The same session with 6% drift instead of your usual 3% points to heat, dehydration, poor sleep or a coming cold. Worth one line in the summary.</li>
+    <li><strong>Durability.</strong> How long into a ride before power per heartbeat starts falling. Useful once sessions go past an hour.</li>
+    <li><strong>Fuel prompts.</strong> Running carbohydrate estimate with a nudge to drink or eat on sessions over 75 minutes.</li>
+    <li><strong>Recovery minute.</strong> Heart rate drop in the first 60 seconds of the cool-down, tracked over months.</li>
+    <li><strong>Session length by energy.</strong> Ride until 600 kcal instead of 60 minutes. The projection already knows when that will be.</li>
+    <li><strong>A Smart Stack widget</strong> with the week's Zone 2 minutes against a target.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Architecture</h2>
+  <figure>
+    <div class="panel">
+      <svg viewBox="0 0 900 340" role="img" aria-label="Architecture. The trainer exchanges power data and target watts with a Bluetooth layer on the watch. A session engine passes heart rate and power to a pure Swift core and gets target watts and kcal back, drives the screens, exchanges samples with Apple Health, and mirrors to an iPhone in a later phase." font-family="IBM Plex Sans, system-ui, sans-serif" font-size="12.5">
+        <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+        <g fill="none" stroke="currentColor" stroke-width="1.2">
+          <rect x="20" y="40" width="150" height="64" rx="8"/>
+          <rect x="270" y="40" width="150" height="64" rx="8"/>
+          <rect x="520" y="40" width="150" height="64" rx="8"/>
+          <rect x="730" y="40" width="150" height="64" rx="8"/>
+          <rect x="730" y="190" width="150" height="64" rx="8"/>
+          <rect x="730" y="290" width="150" height="40" rx="8" stroke-dasharray="5 4"/>
+        </g>
+        <rect x="270" y="190" width="400" height="64" rx="8" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.5"/>
+        <g fill="currentColor" text-anchor="middle">
+          <text x="95" y="68" font-weight="600">Wahoo trainer</text><text x="95" y="86" opacity=".7">FTMS over Bluetooth</text>
+          <text x="345" y="68" font-weight="600">TrainerLink</text><text x="345" y="86" opacity=".7">CoreBluetooth</text>
+          <text x="595" y="68" font-weight="600">Session engine</text><text x="595" y="86" opacity=".7">HKWorkoutSession</text>
+          <text x="805" y="68" font-weight="600">Screens</text><text x="805" y="86" opacity=".7">SwiftUI</text>
+          <text x="470" y="218" font-weight="600">FlåsCore, pure Swift, no Apple frameworks</text>
+          <text x="470" y="237" opacity=".8">energy model · zones · controller · forecast</text>
+          <text x="805" y="218" font-weight="600">Apple Health</text><text x="805" y="236" opacity=".7">HealthKit</text>
+          <text x="805" y="315" opacity=".8">iPhone on the bars (later)</text>
+          <text x="220" y="52" font-size="11.5">power, cadence</text>
+          <text x="220" y="106" font-size="11.5">target watts</text>
+          <text x="470" y="52" font-size="11.5">samples</text>
+          <text x="470" y="106" font-size="11.5">target</text>
+          <text x="700" y="62" font-size="11.5">state</text>
+        </g>
+        <g fill="currentColor" font-size="11.5">
+          <text x="548" y="150" text-anchor="end">HR, power in</text>
+          <text x="572" y="165">watts, kcal out</text>
+          <text x="686" y="140">live HR in · kcal, power, workout out</text>
+          <text x="815" y="276">workout mirroring</text>
+        </g>
+        <g fill="none" stroke="currentColor" stroke-width="1.2">
+          <line x1="170" y1="60" x2="268" y2="60" marker-end="url(#ar)"/>
+          <line x1="270" y1="86" x2="172" y2="86" marker-end="url(#ar)"/>
+          <line x1="420" y1="60" x2="518" y2="60" marker-end="url(#ar)"/>
+          <line x1="520" y1="86" x2="422" y2="86" marker-end="url(#ar)"/>
+          <line x1="670" y1="72" x2="728" y2="72" marker-end="url(#ar)"/>
+          <line x1="560" y1="106" x2="560" y2="188" marker-start="url(#ar)" marker-end="url(#ar)"/>
+          <polyline points="645,106 645,148 805,148 805,188" marker-start="url(#ar)" marker-end="url(#ar)"/>
+          <line x1="805" y1="254" x2="805" y2="288" stroke-dasharray="5 4" marker-end="url(#ar)"/>
+        </g>
+      </svg>
+    </div>
+    <figcaption>The green box holds every formula and the controller, with no dependency on watchOS. It can be unit-tested and replayed against recorded rides on any machine, which is where correctness gets established before anything touches the trainer.</figcaption>
+  </figure>
+  <h3>Talking to the trainer</h3>
+  <ul class="col">
+    <li><strong>Fitness Machine Service</strong> (<code>0x1826</code>) is the standard path. Subscribe to Indoor Bike Data (<code>0x2AD2</code>) for power and cadence. Write to the Control Point (<code>0x2AD9</code>): Request Control <code>0x00</code>, then Set Target Power <code>0x05</code> with signed 16-bit watts. Read the Supported Power Range (<code>0x2AD8</code>) for the clamps.</li>
+    <li><strong>Fallback.</strong> Older Wahoo firmware exposes ERG control through a vendor characteristic on the Cycling Power Service (<code>0x1818</code>) instead. Worth supporting only if your unit turns out to need it.</li>
+    <li><strong>One controller at a time.</strong> While Flås holds control, the Wahoo app must not. It can stay closed, or connect read-only if your trainer accepts more than one Bluetooth connection.</li>
+  </ul>
+  <h3>On the watch</h3>
+  <ul class="col">
+    <li>An indoor-cycling <code>HKWorkoutSession</code> keeps the app running wrist-down and keeps the Bluetooth link alive. Live heart rate arrives through <code>HKLiveWorkoutBuilder</code>.</li>
+    <li>The live data source's own active-energy collection gets switched off, and Flås adds its own active and resting energy samples, plus cycling power and cadence. The workout in Fitness and the Move ring then carry Flås's number.</li>
+    <li>History stays on the watch in a small local store: one row per session, plus the one-second trace for replay.</li>
+  </ul>
+  <h3>To verify on your hardware before trusting the design</h3>
+  <ol class="col">
+    <li>The watch can take FTMS control of your specific trainer and firmware, and how many connections the trainer allows.</li>
+    <li>How often and how late live heart rate really arrives during a workout. The loop timing assumes about every five seconds.</li>
+    <li>Custom energy samples replace Apple's in the rings and the Fitness summary the way the API describes.</li>
+    <li>The Bluetooth link holds for 90 minutes with the screen off.</li>
+    <li>Battery cost of an hour. Expect something like 10 to 15%.</li>
+  </ol>
+</section>
+
+<section>
+  <h2>Build order</h2>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Step</th><th>What exists at the end</th><th>Proves</th></tr></thead>
+      <tbody>
+        <tr><td class="num">0 · Spike</td><td>A one-screen watch app: connect to the trainer, show live power, set ERG watts with the crown.</td><td>The riskiest unknown, in an evening or two.</td></tr>
+        <tr><td class="num">1 · Core</td><td>FlåsCore as a Swift package: energy model, zones, controller, forecast, with tests and a replay of today's ride.</td><td>The numbers, before any UI.</td></tr>
+        <tr><td class="num">2 · Workout</td><td>Real workout session, live heart rate, calories written to Health in shadow mode. Overview and Burn screens.</td><td>The calorie claim, on your own rides.</td></tr>
+        <tr><td class="num">3 · Program</td><td>First run, zones, warm-up measurement, hold-HR controller, guards, haptics, Zone and Control screens.</td><td>Hands-off Zone 2.</td></tr>
+        <tr><td class="num">4 · Insight</td><td>Projection, drift, summary, history and the Zone 2 power trend.</td><td>The reason to keep using it.</td></tr>
+        <tr><td class="num">5 · Later</td><td>iPhone mirror for the handlebars, ramp test, chest strap and beat-to-beat threshold.</td><td></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h3>What I need from you to make this concrete</h3>
+  <ul class="col">
+    <li>Which Wahoo it is (KICKR Bike, KICKR, KICKR Core) and roughly how old.</li>
+    <li>Watch model and watchOS version, and whether you have a Mac with Xcode for the builds.</li>
+    <li>Any numbers you already trust: max heart rate, LTHR, FTP, a lab test.</li>
+    <li>Whether you own a chest strap.</li>
+    <li>The old Flås project, if anything in it should carry over.</li>
+  </ul>
+</section>
+
+</main>
+
+<script>
+(function(){
+  // ---- calculator ----
+  var $=function(i){return document.getElementById(i)};
+  function calc(){
+    var P=+$('c-power').value, t=+$('c-min').value, m=+$('c-mass').value, f=+$('c-fat').value;
+    if(!(P>0&&t>0&&m>0&&f>=0)){return}
+    var work=P*t*60/1000, vo2=(10.8*P+7*m)/1000, perMin=vo2*(3.941+1.106*0.88), total=perMin*t;
+    var rmrMin=(370+21.6*m*(1-f/100))/1440, active=total-rmrMin*t, ge=(work/4.184)/total;
+    $('o-work').textContent=Math.round(work)+' kJ';
+    $('o-wahoo').textContent=Math.round(work)+' kcal';
+    $('o-total').textContent=Math.round(total)+' kcal';
+    $('o-active').textContent=Math.round(active)+' kcal';
+    $('o-ge').textContent=(ge*100).toFixed(1)+'%';
+    $('o-rate').textContent=Math.round(perMin*60)+' kcal/h';
+  }
+  $('calc').addEventListener('input',calc);
+  $('calc').addEventListener('submit',function(e){e.preventDefault()});
+  calc();
+
+  // ---- rotating slot on the overview watch ----
+  var items=[['716','KCAL/H NOW'],['≈ 695','FINISH 60:00'],['176 W','88 RPM'],['2.1%','DRIFT'],['19 g','FAT BURNED']],k=0;
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    setInterval(function(){k=(k+1)%items.length;$('tk-v').textContent=items[k][0];$('tk-l').textContent=items[k][1]},2600);
+  }
+
+  // ---- simulated hold-HR session ----
+  function simulate(){
+    var tau=35,a=74,b=0.33,drift=0.13,target=133,T=3600,out=[];
+    var P=90,hr=a+b*70,buf=[],ePrev=0,engaged=false,h2=0,h3=0;
+    for(var t=0;t<=T;t++){
+      var m=t/60;
+      if(m<3)P=90;else if(m<6)P=125;else if(m<9)P=155;
+      else if(m>=55){P=Math.max(95,P-0.2)}
+      else{
+        if(!engaged){engaged=true;var bh=(h3-h2)/30,ah=h3-bh*155;P=Math.round(0.97*(target-ah)/bh);ePrev=target-h3}
+        if(t%15===0){
+          var s=0,n=Math.min(30,buf.length);for(var i=buf.length-n;i<buf.length;i++)s+=buf[i];
+          var e=target-s/n;
+          if(Math.abs(e)>1){var d=0.3*e+1.0*(e-ePrev);d=Math.max(-3,Math.min(3,d));P=Math.max(100,Math.min(230,P+d))}
+          ePrev=e;
+        }
+      }
+      var ss=a+b*P+Math.max(0,m-10)*drift; hr+=(ss-hr)/tau;
+      var meas=hr+0.6*Math.sin(t/23)+0.4*Math.sin(t/7.3);
+      buf.push(meas); if(t===359)h2=meas; if(t===539)h3=meas;
+      out.push([t,meas,Math.round(P)]);
+    }
+    return out;
+  }
+  var data=simulate(), W=760, L=44, R=92, x=function(t){return L+(W-L-R)*t/3600};
+  function panel(id,H,lo,hi,ticks,idx,color,extra,endLabel){
+    var top=20,bot=24,y=function(v){return top+(H-top-bot)*(1-(v-lo)/(hi-lo))},s='';
+    ticks.forEach(function(v){s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="var(--line)" stroke-width="1"/><text x="'+(L-8)+'" y="'+(y(v)+4)+'" text-anchor="end">'+v+'</text>'});
+    s+=extra(y);
+    [9,55].forEach(function(mm){s+='<line x1="'+x(mm*60)+'" x2="'+x(mm*60)+'" y1="'+top+'" y2="'+(H-bot)+'" stroke="var(--line)" stroke-width="1"/>'});
+    var pts=[];for(var i=0;i<data.length;i+=5)pts.push(x(data[i][0]).toFixed(1)+','+y(data[i][idx]).toFixed(1));
+    s+='<polyline points="'+pts.join(' ')+'" fill="none" stroke="'+color+'" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
+    var last=data[data.length-1];
+    s+='<circle cx="'+x(3600)+'" cy="'+y(last[idx])+'" r="4.5" fill="'+color+'" stroke="var(--surface)" stroke-width="2"/>';
+    s+='<text class="ink" x="'+(x(3600)+10)+'" y="'+(y(last[idx])+4)+'">'+endLabel(last)+'</text>';
+    s+='<line class="cross" x1="0" x2="0" y1="'+top+'" y2="'+(H-bot)+'" stroke="var(--muted)" stroke-width="1" visibility="hidden"/>';
+    document.getElementById(id).innerHTML=s; return y;
+  }
+  panel('sim-hr',200,90,150,[100,120,140],1,'var(--chart-hr)',function(y){
+    var s='<rect x="'+L+'" y="'+y(139)+'" width="'+(W-L-R)+'" height="'+(y(126)-y(139))+'" fill="var(--accent)" opacity=".14"/>';
+    s+='<line x1="'+x(540)+'" x2="'+x(3300)+'" y1="'+y(133)+'" y2="'+y(133)+'" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="6 4"/>';
+    s+='<text x="'+(x(3600)+10)+'" y="'+(y(133)+4)+'">target 133</text>';
+    s+='<text x="'+x(270)+'" y="13" text-anchor="middle">warm-up</text><text x="'+x(1920)+'" y="13" text-anchor="middle">hold</text><text x="'+x(3450)+'" y="13" text-anchor="middle">cool-down</text>';
+    return s;
+  },function(l){return Math.round(l[1])+' bpm'});
+  (function(){
+    var H=150,top=20,bot=24,lo=60,hi=200,y=function(v){return top+(H-top-bot)*(1-(v-lo)/(hi-lo))};
+    panel('sim-p',H,lo,hi,[100,150,200],2,'var(--chart-power)',function(y){
+      var s='';[0,10,20,30,40,50,60].forEach(function(mm){s+='<text x="'+x(mm*60)+'" y="'+(H-6)+'" text-anchor="middle">'+mm+(mm===60?' min':'')+'</text>'});
+      var p10=data[600][2],p54=data[3240][2];
+      s+='<text class="ink" x="'+x(660)+'" y="'+(y(p10)-9)+'">'+p10+' W</text><text class="ink" x="'+x(3200)+'" y="'+(y(p54)-9)+'" text-anchor="end">'+p54+' W</text>';
+      return s;
+    },function(l){return l[2]+' W'});
+  })();
+  var wrap=$('simwrap'),read=$('sim-read'),svgs=wrap.querySelectorAll('svg');
+  function move(ev){
+    var r=svgs[0].getBoundingClientRect(),vx=(ev.clientX-r.left)/r.width*W,t=Math.round((vx-L)/(W-L-R)*3600);
+    if(t<0||t>3600){leave();return}
+    var d=data[t],mm=Math.floor(t/60),ss=('0'+(t%60)).slice(-2);
+    svgs.forEach(function(s){var c=s.querySelector('.cross');c.setAttribute('x1',x(t));c.setAttribute('x2',x(t));c.setAttribute('visibility','visible')});
+    read.textContent=mm+':'+ss+'   heart rate '+Math.round(d[1])+' bpm   ERG target '+d[2]+' W';
+  }
+  function leave(){svgs.forEach(function(s){s.querySelector('.cross').setAttribute('visibility','hidden')});read.textContent='Simulated session. Move across the chart to read values.'}
+  wrap.addEventListener('pointermove',move);wrap.addEventListener('pointerleave',leave);
+})();
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>

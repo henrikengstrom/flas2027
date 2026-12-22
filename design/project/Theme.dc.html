@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Flås Night ride theme</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@0,500;0,600;0,700;1,700;1,800&display=swap">
+<style>
+body{margin:0}
+.sw{display:flex;flex-direction:column;gap:8px;min-width:0}
+.sw i{display:block;height:76px;border-radius:14px;box-shadow:inset 0 0 0 1px #1B2C40}
+.sw b{font-size:16px;font-weight:700}
+.sw span{font-size:13px;line-height:1.3;color:#8DA3B8}
+.lab{font-size:13px;font-weight:600;letter-spacing:.12em;color:#8DA3B8}
+.st{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:15px;font-weight:600}
+</style>
+</helmet>
+<div style="width: 1440px; height: 820px; box-sizing: border-box; padding: 64px 72px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 72px; background: #04070C; color: #EAF6FF; font-family: 'Exo 2', system-ui, sans-serif">
+
+<svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs>
+<filter id="fl-lit" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs></svg>
+
+<div style="display: flex; flex-direction: column; gap: 32px">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h1 style="margin: 0; font-size: 52px; line-height: 1.05; font-weight: 800; font-style: italic">Night ride</h1>
+<p style="margin: 0; font-size: 20px; line-height: 1.45; color: #9DB3C8; max-width: 540px">The icon's dark navy and ice blue, carried through the whole app. Ice means you are in zone.</p>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 22px 16px">
+<div class="sw"><i style="background: #04070C"></i><b>Ground</b><span>#04070C<br>Screens, icon</span></div>
+<div class="sw"><i style="background: #0C1826"></i><b>Panel</b><span>#0C1826<br>Tiles</span></div>
+<div class="sw"><i style="background: #23435C"></i><b>Idle</b><span>#23435C<br>Unlit segments</span></div>
+<div class="sw"><i style="background: #8DA3B8"></i><b>Dim</b><span>#8DA3B8<br>Labels</span></div>
+<div class="sw"><i style="background: #EAF6FF"></i><b>White</b><span>#EAF6FF<br>Measured values</span></div>
+<div class="sw"><i style="background: #6FE3FF; box-shadow: 0 0 22px rgba(53,200,255,0.55)"></i><b>Ice</b><span>#6FE3FF<br>In zone, projected</span></div>
+<div class="sw"><i style="background: #B9F1FF"></i><b>Ice light</b><span>#B9F1FF<br>Wordmark, lit ticks</span></div>
+<div class="sw"><i style="background: #4F7DB3"></i><b>Steel</b><span>#4F7DB3<br>Below zone</span></div>
+<div class="sw"><i style="background: #FFB347"></i><b>Amber</b><span>#FFB347<br>Above zone, fat</span></div>
+<div class="sw"><i style="background: #FF5A6E"></i><b>Red</b><span>#FF5A6E<br>Guards, End</span></div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div class="lab">THE GAUGE, THREE STATES</div>
+<div style="display: flex; gap: 28px">
+<div class="st"><svg role="img" aria-label="Gauge with the low segments lit in steel blue" viewBox="0 0 208 150" style="width: 170px; height: 123px"><g transform="rotate(150 104 100)" fill="none" stroke-width="10"><circle cx="104" cy="100" r="82" pathLength="360" stroke="#4F7DB3" stroke-width="13" stroke-dasharray="8 2 8 2 8 2 8 2 8 2 8 2 8 2 8 2 8 2 8 262"/><circle cx="104" cy="100" r="82" pathLength="360" stroke="#2C6F8C" stroke-dasharray="8 2 8 2 8 2 8 2 8 2 8 302" stroke-dashoffset="-100"/><circle cx="104" cy="100" r="82" pathLength="360" stroke="#4A3A1E" stroke-dasharray="8 2 8 2 8 2 8 2 8 2 8 2 8 2 8 282" stroke-dashoffset="-160"/></g><g transform="rotate(222 104 100)"><rect x="166" y="97.5" width="32" height="5" rx="2.5" fill="#FFFFFF"/></g></svg>Below</div>
+<div class="st"><svg role="img" aria-label="Gauge with the Zone 2 segments lit in glowing ice blue" viewBox="0 0 208 150" style="width: 170px; height: 123px"><g transform="rotate(150 104 100)" fill="none" stroke-width="10"><circle cx="104" cy="100" r="82" pathLength="360" stroke="#23435C" stroke-dasharray="8 2 8 2 8 2 8 2 8 2 8 2 8 2 8 2 8 2 8 262"/><circle cx="104" cy="100" r="82" pathLength="360" stroke="#6FE3FF" stroke-width="13" filter="url(#fl-lit)" stroke-dasharray="8 2 8 2 8 2 8 2 8 2 8 302" stroke-dashoffset="-100"/><circle cx="104" cy="100" r="82" pathLength="360" stroke="#4A3A1E" stroke-dasharray="8 2 8 2 8 2 8 2 8 2 8 2 8 2 8 282" stroke-dashoffset="-160"/></g><g transform="rotate(284.4 104 100)"><rect x="166" y="97.5" width="32" height="5" rx="2.5" fill="#FFFFFF"/></g></svg>In zone</div>
+<div class="st"><svg role="img" aria-label="Gauge with the high segments lit in amber" viewBox="0 0 208 150" style="width: 170px; height: 123px"><g transform="rotate(150 104 100)" fill="none" stroke-width="10"><circle cx="104" cy="100" r="82" pathLength="360" stroke="#23435C" stroke-dasharray="8 2 8 2 8 2 8 2 8 2 8 2 8 2 8 2 8 2 8 262"/><circle cx="104" cy="100" r="82" pathLength="360" stroke="#2C6F8C" stroke-dasharray="8 2 8 2 8 2 8 2 8 2 8 302" stroke-dashoffset="-100"/><circle cx="104" cy="100" r="82" pathLength="360" stroke="#FFB347" stroke-width="13" stroke-dasharray="8 2 8 2 8 2 8 2 8 2 8 2 8 2 8 282" stroke-dashoffset="-160"/></g><g transform="rotate(327.6 104 100)"><rect x="166" y="97.5" width="32" height="5" rx="2.5" fill="#FFFFFF"/></g></svg>Above</div>
+</div>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 30px">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div class="lab">TYPE · EXO 2</div>
+<div style="display: flex; align-items: flex-end; gap: 28px">
+<div style="font-size: 168px; line-height: 0.85; font-weight: 800; font-style: italic; letter-spacing: -0.02em; text-shadow: 0 0 44px rgba(53,200,255,0.6)">133</div>
+<div style="display: flex; flex-direction: column; gap: 6px; padding-bottom: 6px">
+<div style="font-size: 44px; line-height: 1; font-weight: 800; font-style: italic">176 W</div>
+<div class="lab">ERG TARGET</div>
+</div>
+</div>
+<div style="font-size: 34px; font-weight: 700; font-style: italic; letter-spacing: 0.02em; color: #B9F1FF">0123456789 · 38:12 · 3.1%</div>
+<p style="margin: 0; font-size: 17px; line-height: 1.45; color: #9DB3C8; max-width: 560px">Extra Bold Italic for numbers that move. Semi Bold capitals, widely spaced, for labels. Regular upright for sentences.</p>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 18px">
+<div class="lab">THREE RULES</div>
+<div style="display: flex; gap: 18px; align-items: center">
+<svg aria-hidden="true" viewBox="0 0 96 16" style="width: 96px; height: 16px; flex: none"><g fill="#23435C"><rect x="0" width="8" height="16" rx="2"/><rect x="11" width="8" height="16" rx="2"/><rect x="22" width="8" height="16" rx="2"/><rect x="66" width="8" height="16" rx="2"/><rect x="77" width="8" height="16" rx="2"/><rect x="88" width="8" height="16" rx="2"/></g><g fill="#6FE3FF"><rect x="33" width="8" height="16" rx="2"/><rect x="44" width="8" height="16" rx="2"/><rect x="55" width="8" height="16" rx="2"/></g></svg>
+<div><div style="font-size: 19px; font-weight: 700">Segments, never solid bars</div><div style="font-size: 15px; color: #9DB3C8">Every gauge and meter is built from the icon's ticks.</div></div>
+</div>
+<div style="display: flex; gap: 18px; align-items: center">
+<div style="width: 96px; flex: none; display: flex; justify-content: center"><div style="width: 30px; height: 30px; border-radius: 50%; background: #B9F1FF; box-shadow: 0 0 26px 6px rgba(53,200,255,0.65)"></div></div>
+<div><div style="font-size: 19px; font-weight: 700">One glow per screen</div><div style="font-size: 15px; color: #9DB3C8">Only the live in-zone value glows. Out of zone, nothing does.</div></div>
+</div>
+<div style="display: flex; gap: 18px; align-items: center">
+<svg aria-hidden="true" viewBox="0 0 96 30" style="width: 96px; height: 30px; flex: none"><polyline points="2,26 48,14" fill="none" stroke="#EAF6FF" stroke-width="3" stroke-linecap="round"/><line x1="48" y1="14" x2="92" y2="4" stroke="#6FE3FF" stroke-width="3" stroke-dasharray="5 5"/><circle cx="48" cy="14" r="5" fill="#EAF6FF"/></svg>
+<div><div style="font-size: 19px; font-weight: 700">White is measured, ice is projected</div><div style="font-size: 15px; color: #9DB3C8">Solid for what happened, dashed for where it is heading.</div></div>
+</div>
+</div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":820}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

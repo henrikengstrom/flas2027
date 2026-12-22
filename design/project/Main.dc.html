@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Flås app icon</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@0,500;0,600;0,700;1,700;1,800&display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; box-sizing: border-box; padding: 72px; display: flex; gap: 72px; align-items: center; background: #04070C; color: #EAF6FF; font-family: 'Exo 2', system-ui, sans-serif">
+
+<svg width="0" height="0" style="position: absolute" aria-hidden="true">
+<defs>
+<radialGradient id="fl-bg" cx="50%" cy="36%" r="80%"><stop offset="0" stop-color="#143652"/><stop offset="0.55" stop-color="#081420"/><stop offset="1" stop-color="#03060A"/></radialGradient>
+<linearGradient id="fl-ice" gradientUnits="userSpaceOnUse" x1="0" y1="330" x2="0" y2="820"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#9BE7FF"/></linearGradient>
+<filter id="fl-glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur in="SourceAlpha" stdDeviation="22" result="b"/><feFlood flood-color="#35C8FF" flood-opacity="0.75"/><feComposite in2="b" operator="in" result="g"/><feMerge><feMergeNode in="g"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<filter id="fl-soft" x="-20%" y="-200%" width="140%" height="500%"><feGaussianBlur stdDeviation="26"/></filter>
+<g id="fl-ground">
+<rect width="1024" height="1024" fill="url(#fl-bg)"/>
+<ellipse cx="600" cy="1075" rx="520" ry="80" fill="#2FBBF2" opacity="0.42" filter="url(#fl-soft)"/>
+<path d="M-40,905 Q520,800 1070,640" fill="none" stroke="#49C8F5" stroke-width="3" opacity="0.28"/>
+<path d="M-40,985 Q560,900 1070,800" fill="none" stroke="#49C8F5" stroke-width="2" opacity="0.16"/>
+</g>
+<g id="fl-glyph" filter="url(#fl-glow)">
+<path transform="translate(174,0) skewX(-12)" fill="url(#fl-ice)" fill-rule="evenodd" d="M220,820 L452,380 L572,380 L804,820 L696.4,820 L641.1,715 L382.9,715 L327.6,820 Z M512,470 L591,620 L433,620 Z"/>
+<g fill="none" transform="rotate(160 605 350)">
+<circle cx="605" cy="350" r="235" pathLength="360" stroke="#3A8AB3" stroke-width="40" stroke-dasharray="16 4 16 4 16 4 16 4 16 4 16 4 16 224" stroke-dashoffset="-2"/>
+<circle cx="605" cy="350" r="235" pathLength="360" stroke="#B9F1FF" stroke-width="58" stroke-dasharray="16 4 16 324" stroke-dashoffset="-142"/>
+<circle cx="605" cy="350" r="235" pathLength="360" stroke="#3A8AB3" stroke-width="40" stroke-dasharray="16 4 16 324" stroke-dashoffset="-182"/>
+</g>
+<g transform="rotate(320 605 350)"><polygon points="605,336 812,345 812,355 605,364" fill="#FFFFFF"/></g>
+<circle cx="605" cy="350" r="36" fill="#FFFFFF"/>
+<circle cx="605" cy="350" r="14" fill="#081420"/>
+</g>
+<g id="fl-icon">
+<use href="#fl-ground"/>
+<use href="#fl-glyph" transform="translate(512,518) scale(0.92) translate(-541,-456)"/>
+</g>
+</defs>
+</svg>
+
+<svg role="img" aria-label="New Flås app icon: an italic letter A whose ring is a speedometer arc, in ice blue on dark navy" viewBox="0 0 1024 1024" style="width: 600px; height: 600px; flex: none; border-radius: 134px; box-shadow: 0 0 0 1px #16283A, 0 30px 80px rgba(20,120,170,0.25)">
+<use href="#fl-icon"/>
+</svg>
+
+<div style="display: flex; flex-direction: column; gap: 44px; min-width: 0">
+
+<div style="display: flex; flex-direction: column; gap: 14px">
+<h1 style="margin: 0; font-size: 52px; line-height: 1.05; font-weight: 800; font-style: italic; letter-spacing: -0.01em">The Å is the icon</h1>
+<p style="margin: 0; font-size: 21px; line-height: 1.45; color: #9DB3C8; max-width: 560px">The gauge that replaces the ring is the same arc that shows your zone on the watch. The needle rests in Zone 2.</p>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 16px">
+<div style="font-size: 14px; font-weight: 600; letter-spacing: 0.12em; color: #7F95AB">ON THE WATCH, CIRCULAR</div>
+<div style="display: flex; align-items: flex-end; gap: 36px">
+<div style="display: flex; flex-direction: column; gap: 10px; align-items: center">
+<svg aria-hidden="true" viewBox="0 0 1024 1024" style="width: 150px; height: 150px; border-radius: 50%"><use href="#fl-icon"/></svg>
+<span style="font-size: 14px; color: #7F95AB">150 px</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 10px; align-items: center">
+<svg aria-hidden="true" viewBox="0 0 1024 1024" style="width: 88px; height: 88px; border-radius: 50%"><use href="#fl-icon"/></svg>
+<span style="font-size: 14px; color: #7F95AB">88 px</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 10px; align-items: center">
+<svg aria-hidden="true" viewBox="0 0 1024 1024" style="width: 48px; height: 48px; border-radius: 50%"><use href="#fl-icon"/></svg>
+<span style="font-size: 14px; color: #7F95AB">48 px</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 10px; align-items: center; margin-left: 28px">
+<img src="/_blob/160d1aa3c6af243a53f6fad7236e3f47" alt="The earlier Flås icon with the full wordmark" style="width: 150px; height: 150px; border-radius: 50%; object-fit: cover">
+<span style="font-size: 14px; color: #7F95AB">Before, same crop</span>
+</div>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 16px">
+<div style="font-size: 14px; font-weight: 600; letter-spacing: 0.12em; color: #7F95AB">WORDMARK, FOR LAUNCH AND THE APP STORE</div>
+<svg role="img" aria-label="FLÅS wordmark in wide italic capitals, the ring of the Å drawn as a speedometer" viewBox="-30 60 1790 790" style="width: 430px; height: 190px">
+<g filter="url(#fl-glow)">
+<g transform="translate(174,0) skewX(-12)" fill="none" stroke="url(#fl-ice)" stroke-width="104" stroke-linejoin="miter" stroke-linecap="butt">
+<path d="M52,820 V432 H300 M52,612 H250"/>
+<path d="M402,380 V768 H640"/>
+<path d="M1630,432 H1424 Q1352,432 1352,504 V528 Q1352,600 1424,600 H1506 Q1578,600 1578,672 V696 Q1578,768 1506,768 H1300"/>
+</g>
+</g>
+<use href="#fl-glyph" transform="translate(460,0)"/>
+</svg>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

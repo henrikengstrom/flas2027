@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Flås watch screens in the Night ride theme</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@0,500;0,600;0,700;1,700;1,800&display=swap">
+<style>
+body{margin:0}
+.w{width:307px;height:359px;flex:none}
+.case{width:236px;height:276px;box-sizing:border-box;padding:14px;border-radius:58px;background:linear-gradient(145deg,#39424d,#12171d);transform:scale(1.3);transform-origin:0 0}
+.scr{width:208px;height:248px;box-sizing:border-box;border-radius:46px;overflow:hidden;position:relative;padding:14px 16px;display:flex;flex-direction:column;color:#EAF6FF;background:radial-gradient(120% 70% at 50% 0%,#0F2639 0%,#04070C 62%,#000 100%)}
+.hd{display:flex;justify-content:space-between;align-items:center;height:18px;padding:0 6px;font-size:12px;font-weight:600}
+.chip{font-size:10px;font-weight:700;letter-spacing:.08em;padding:2px 7px;border-radius:9px}
+.num{font-style:italic;font-weight:800;letter-spacing:-.01em;line-height:1}
+.lab{font-size:10px;font-weight:600;letter-spacing:.08em;color:#8DA3B8;line-height:1.2}
+.tile{flex:1;background:#0C1826;box-shadow:inset 0 0 0 1px #1B2C40;border-radius:14px;padding:7px 9px;white-space:nowrap}
+.row{display:flex;justify-content:space-between;align-items:baseline;padding:0 6px}
+.cap{width:307px;display:flex;flex-direction:column;gap:6px}
+</style>
+</helmet>
+<div style="width: 1880px; height: 720px; box-sizing: border-box; padding: 64px 72px; display: flex; flex-direction: column; gap: 40px; background: #04070C; color: #EAF6FF; font-family: 'Exo 2', system-ui, sans-serif">
+
+<svg width="0" height="0" style="position: absolute" aria-hidden="true">
+<defs>
+<linearGradient id="fl-ice" gradientUnits="userSpaceOnUse" x1="0" y1="330" x2="0" y2="820"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#9BE7FF"/></linearGradient>
+<filter id="fl-glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur in="SourceAlpha" stdDeviation="22" result="b"/><feFlood flood-color="#35C8FF" flood-opacity="0.75"/><feComposite in2="b" operator="in" result="g"/><feMerge><feMergeNode in="g"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<filter id="fl-lit" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<g id="fl-glyph" filter="url(#fl-glow)">
+<path transform="translate(174,0) skewX(-12)" fill="url(#fl-ice)" fill-rule="evenodd" d="M220,820 L452,380 L572,380 L804,820 L696.4,820 L641.1,715 L382.9,715 L327.6,820 Z M512,470 L591,620 L433,620 Z"/>
+<g fill="none" transform="rotate(160 605 350)">
+<circle cx="605" cy="350" r="235" pathLength="360" stroke="#3A8AB3" stroke-width="40" stroke-dasharray="16 4 16 4 16 4 16 4 16 4 16 4 16 224" stroke-dashoffset="-2"/>
+<circle cx="605" cy="350" r="235" pathLength="360" stroke="#B9F1FF" stroke-width="58" stroke-dasharray="16 4 16 324" stroke-dashoffset="-142"/>
+<circle cx="605" cy="350" r="235" pathLength="360" stroke="#3A8AB3" stroke-width="40" stroke-dasharray="16 4 16 324" stroke-dashoffset="-182"/>
+</g>
+<g transform="rotate(320 605 350)"><polygon points="605,336 812,345 812,355 605,364" fill="#FFFFFF"/></g>
+<circle cx="605" cy="350" r="36" fill="#FFFFFF"/>
+<circle cx="605" cy="350" r="14" fill="#081420"/>
+</g>
+<g id="fl-word">
+<g filter="url(#fl-glow)"><g transform="translate(174,0) skewX(-12)" fill="none" stroke="url(#fl-ice)" stroke-width="104">
+<path d="M52,820 V432 H300 M52,612 H250"/><path d="M402,380 V768 H640"/>
+<path d="M1630,432 H1424 Q1352,432 1352,504 V528 Q1352,600 1424,600 H1506 Q1578,600 1578,672 V696 Q1578,768 1506,768 H1300"/>
+</g></g>
+<use href="#fl-glyph" transform="translate(460,0)"/>
+</g>
+<g id="arc-base" fill="none" stroke-width="10">
+<circle cx="104" cy="100" r="82" pathLength="360" stroke-dasharray="8 2 8 2 8 2 8 2 8 2 8 2 8 2 8 2 8 2 8 262"/>
+</g>
+</defs>
+</svg>
+
+<h1 style="margin: 0; font-size: 40px; line-height: 1.1; font-weight: 800; font-style: italic">On the wrist</h1>
+
+<div style="display: flex; gap: 50px">
+
+<div style="display: flex; flex-direction: column; gap: 22px">
+<div class="w"><div class="case"><div class="scr" style="align-items: center; justify-content: center; gap: 14px">
+<svg aria-hidden="true" viewBox="0 0 208 248" style="position: absolute; inset: 0; width: 208px; height: 248px"><path d="M-10,214 Q100,196 220,160" fill="none" stroke="#49C8F5" stroke-width="1" opacity="0.35"/><path d="M-10,236 Q110,222 220,200" fill="none" stroke="#49C8F5" stroke-width="1" opacity="0.2"/></svg>
+<svg role="img" aria-label="FLÅS" viewBox="-30 60 1790 790" style="width: 172px; height: 76px; position: relative"><use href="#fl-word"/></svg>
+<div class="lab" style="position: relative">FINDING YOUR KICKR</div>
+</div></div></div>
+<div class="cap"><div style="font-size: 18px; font-weight: 700">Launch</div><div style="font-size: 15px; line-height: 1.4; color: #9DB3C8">The wordmark and the two light streaks from the icon.</div></div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 22px">
+<div class="w"><div class="case"><div class="scr">
+<div class="hd"><span class="chip" style="color: #6FE3FF; box-shadow: inset 0 0 0 1px rgba(111,227,255,0.5)">Z2 HOLD</span><span style="color: #8DA3B8">17:46</span></div>
+<div style="position: relative; height: 150px; margin-top: -14px">
+<svg aria-hidden="true" viewBox="0 0 208 150" style="position: absolute; inset: 0; width: 208px; height: 150px">
+<g transform="rotate(150 104 100)" fill="none" stroke-width="10">
+<circle cx="104" cy="100" r="82" pathLength="360" stroke="#23435C" stroke-dasharray="8 2 8 2 8 2 8 2 8 2 8 2 8 2 8 2 8 2 8 262"/>
+<circle cx="104" cy="100" r="82" pathLength="360" stroke="#6FE3FF" stroke-width="13" filter="url(#fl-lit)" stroke-dasharray="8 2 8 2 8 2 8 2 8 2 8 302" stroke-dashoffset="-100"/>
+<circle cx="104" cy="100" r="82" pathLength="360" stroke="#4A3A1E" stroke-dasharray="8 2 8 2 8 2 8 2 8 2 8 2 8 2 8 282" stroke-dashoffset="-160"/>
+</g>
+<g transform="rotate(284.4 104 100)"><rect x="166" y="97.5" width="32" height="5" rx="2.5" fill="#FFFFFF"/></g>
+</svg>
+<div style="position: absolute; left: 0; right: 0; top: 56px; text-align: center">
+<div class="num" style="font-size: 56px; text-shadow: 0 0 18px rgba(53,200,255,0.65)">133</div>
+<div class="lab" style="margin-top: 4px">BPM · TARGET 133</div>
+</div>
+</div>
+<div style="display: flex; gap: 6px; margin-top: auto">
+<div class="tile"><div class="num" style="font-size: 20px">176<span style="font-size: 12px"> W</span> <span style="font-size: 11px; color: #6FE3FF">▲2</span></div><div class="lab">ERG TARGET</div></div>
+<div class="tile"><div class="num" style="font-size: 20px">38:12</div><div class="lab">OF 60:00</div></div>
+</div>
+</div></div></div>
+<div class="cap"><div style="font-size: 18px; font-weight: 700">In zone</div><div style="font-size: 15px; line-height: 1.4; color: #9DB3C8">The icon's gauge, live. Zone 2 is the ice segment, and the heart rate glows only while you are in it.</div></div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 22px">
+<div class="w"><div class="case"><div class="scr" style="box-shadow: inset 0 0 0 3px #FFB347">
+<div class="hd"><span class="chip" style="color: #FFB347; box-shadow: inset 0 0 0 1px rgba(255,179,71,0.55)">EASING</span><span style="color: #8DA3B8">17:51</span></div>
+<div style="position: relative; height: 150px; margin-top: -14px">
+<svg aria-hidden="true" viewBox="0 0 208 150" style="position: absolute; inset: 0; width: 208px; height: 150px">
+<g transform="rotate(150 104 100)" fill="none" stroke-width="10">
+<circle cx="104" cy="100" r="82" pathLength="360" stroke="#23435C" stroke-dasharray="8 2 8 2 8 2 8 2 8 2 8 2 8 2 8 2 8 2 8 262"/>
+<circle cx="104" cy="100" r="82" pathLength="360" stroke="#2C6F8C" stroke-dasharray="8 2 8 2 8 2 8 2 8 2 8 302" stroke-dashoffset="-100"/>
+<circle cx="104" cy="100" r="82" pathLength="360" stroke="#FFB347" stroke-width="13" stroke-dasharray="8 2 8 2 8 2 8 2 8 2 8 2 8 2 8 282" stroke-dashoffset="-160"/>
+</g>
+<g transform="rotate(327.6 104 100)"><rect x="166" y="97.5" width="32" height="5" rx="2.5" fill="#FFFFFF"/></g>
+</svg>
+<div style="position: absolute; left: 0; right: 0; top: 56px; text-align: center">
+<div class="num" style="font-size: 56px; color: #FFB347">142</div>
+<div class="lab" style="margin-top: 4px">3 OVER ZONE · 0:40</div>
+</div>
+</div>
+<div style="display: flex; gap: 6px; margin-top: auto">
+<div class="tile"><div class="num" style="font-size: 20px">168<span style="font-size: 12px"> W</span> <span style="font-size: 11px; color: #FFB347">▼6</span></div><div class="lab">ERG TARGET</div></div>
+<div class="tile"><div class="num" style="font-size: 20px">43:05</div><div class="lab">OF 60:00</div></div>
+</div>
+</div></div></div>
+<div class="cap"><div style="font-size: 18px; font-weight: 700">Drifting high</div><div style="font-size: 15px; line-height: 1.4; color: #9DB3C8">The glow goes out and amber takes the edge, the chip and the number.</div></div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 22px">
+<div class="w"><div class="case"><div class="scr">
+<div class="hd"><span class="chip" style="color: #EAF6FF; box-shadow: inset 0 0 0 1px #2A405A">BURN</span><span style="color: #8DA3B8">17:46</span></div>
+<div style="display: flex; align-items: flex-end; gap: 8px; padding: 6px 6px 0"><div class="num" style="font-size: 46px">441</div><div class="lab" style="padding-bottom: 5px">KCAL TOTAL<br>372 ACTIVE</div></div>
+<div style="display: flex; gap: 14px; padding: 6px 6px 0">
+<div><div class="num" style="font-size: 20px; color: #6FE3FF">716</div><div class="lab">KCAL/H NOW</div></div>
+<div><div class="num" style="font-size: 20px">702</div><div class="lab">HOUR PACE</div></div>
+</div>
+<svg aria-hidden="true" viewBox="0 0 196 74" style="width: 176px; height: 66px; margin-top: 4px">
+<line x1="6" y1="68" x2="190" y2="68" stroke="#1B2C40" stroke-width="1"/>
+<polygon points="123,32 190,8 190,15" fill="#6FE3FF" opacity="0.22"/>
+<polyline points="6,68 33.6,62 123,32" fill="none" stroke="#EAF6FF" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<line x1="123" y1="32" x2="190" y2="11.5" stroke="#6FE3FF" stroke-width="2" stroke-dasharray="4 4"/>
+<circle cx="123" cy="32" r="4.5" fill="#EAF6FF" stroke="#04070C" stroke-width="2"/>
+<circle cx="190" cy="11.5" r="4.5" fill="#6FE3FF" stroke="#04070C" stroke-width="2"/>
+</svg>
+<div class="row" style="margin-top: auto"><span class="lab">FINISH 60:00</span><span class="num" style="font-size: 17px">≈ 695 <span style="font-size: 11px; color: #8DA3B8">± 40</span></span></div>
+</div></div></div>
+<div class="cap"><div style="font-size: 18px; font-weight: 700">Burn</div><div style="font-size: 15px; line-height: 1.4; color: #9DB3C8">White is measured, ice is projected. The same split holds on every chart.</div></div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 22px">
+<div class="w"><div class="case"><div class="scr">
+<div class="hd"><span style="display: flex; align-items: center; gap: 5px"><svg aria-hidden="true" viewBox="200 70 690 770" style="width: 16px; height: 18px"><use href="#fl-glyph"/></svg>Zone 2 · 60:00</span><span style="color: #8DA3B8">18:09</span></div>
+<div style="display: flex; align-items: flex-end; gap: 8px; padding: 8px 6px 0"><div class="num" style="font-size: 42px">712</div><div class="lab" style="padding-bottom: 4px">KCAL ± 5%<br>618 ACTIVE</div></div>
+<div style="display: flex; gap: 2px; height: 8px; margin: 8px 6px 0"><div style="width: 41%; background: #FFB347; border-radius: 4px 0 0 4px"></div><div style="flex: 1; background: #6FE3FF; border-radius: 0 4px 4px 0"></div></div>
+<div class="lab" style="padding: 4px 6px 0">EST. FAT 32 g · CARB 105 g</div>
+<div style="display: flex; flex-direction: column; gap: 5px; margin-top: 8px">
+<div class="row"><span class="lab">IN ZONE</span><span class="num" style="font-size: 16px">49:40</span></div>
+<div class="row"><span class="lab">WORK</span><span class="num" style="font-size: 16px">627 kJ</span></div>
+<div class="row"><span class="lab">DRIFT</span><span class="num" style="font-size: 16px; color: #6FE3FF">3.1%</span></div>
+</div>
+<div class="lab" style="margin-top: auto; text-align: center">WAHOO 627 · HR-ONLY ≈ 570</div>
+</div></div></div>
+<div class="cap"><div style="font-size: 18px; font-weight: 700">Summary</div><div style="font-size: 15px; line-height: 1.4; color: #9DB3C8">The mark signs the header. Ice marks a good result, as it does in the ride.</div></div>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1880,"height":720}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
