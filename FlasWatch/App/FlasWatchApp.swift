@@ -1,16 +1,14 @@
 import SwiftUI
+import SwiftData
 
 @main
 struct FlasWatchApp: App {
-    #if targetEnvironment(simulator)
-    @State private var trainer: any TrainerLink = SimulatedTrainer()
-    #else
-    @State private var trainer: any TrainerLink = BluetoothTrainer()
-    #endif
+    @State private var model = AppModel()
 
     var body: some Scene {
         WindowGroup {
-            TrainerTestView(trainer: trainer)
+            TrainerTestView(trainer: model.trainer)
         }
+        .modelContainer(model.container)
     }
 }
