@@ -10,6 +10,16 @@ public enum ZoneCalculator {
         Int((208 - 0.7 * Double(age)).rounded())
     }
 
+    /// How far under the age estimate a year's highest heart rate may sit and
+    /// still count as a max effort. The estimate's own spread is about ±10 bpm.
+    public static let plausibleMaxMargin = 15
+
+    /// A year's highest heart rate far below the age estimate means no
+    /// all-out effort was recorded, not a low max: zones from it would be too low.
+    public static func isPlausibleMax(observed: Int, age: Int) -> Bool {
+        observed >= ageFormulaMaxHR(age: age) - plausibleMaxMargin
+    }
+
     public static func table(for profile: RiderProfile, ceilingAdjustment: Int) -> ZoneTable {
         let fallbackMax = profile.maxHR ?? ageFormulaMaxHR(age: profile.age)
 

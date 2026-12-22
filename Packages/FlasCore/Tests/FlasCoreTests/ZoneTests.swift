@@ -102,6 +102,15 @@ final class ZoneTests: XCTestCase {
         XCTAssertEqual(ZoneCalculator.table(for: rider, ceilingAdjustment: -2).zone2, 119...128)
     }
 
+    func testObservedMaxFarBelowAgeEstimateIsNotAMax() {
+        // Age 45: 208 − 0.7·45 ≈ 177. A year's highest of 136 is no max effort.
+        XCTAssertFalse(ZoneCalculator.isPlausibleMax(observed: 136, age: 45))
+        XCTAssertFalse(ZoneCalculator.isPlausibleMax(observed: 161, age: 45))
+        XCTAssertTrue(ZoneCalculator.isPlausibleMax(observed: 162, age: 45))
+        XCTAssertTrue(ZoneCalculator.isPlausibleMax(observed: 176, age: 45))
+        XCTAssertTrue(ZoneCalculator.isPlausibleMax(observed: 192, age: 45))
+    }
+
     func testTargetPosition() {
         let table = ZoneCalculator.table(for: profile(), ceilingAdjustment: 0)
         XCTAssertEqual(table.target(position: 2.0 / 3.0), 134)

@@ -18,6 +18,7 @@ struct FirstRunView: View {
     var body: some View {
         numbersPage
             .task { await load() }
+            .onChange(of: draft.age) { draft.checkMaxHR() }
     }
 
     // MARK: Pages
@@ -190,6 +191,7 @@ struct Draft: Equatable {
         hours = profile.hoursPerWeek
         zone2Floor = profile.zone2Floor
         zone2Ceiling = profile.zone2Ceiling
+        checkMaxHR()
     }
 
     static var demo: Draft {
@@ -212,13 +214,34 @@ struct Draft: Equatable {
         if sex.value == nil { sex = health.sex }
         if restingHR.value == nil { restingHR = health.restingHR }
         if maxHR.value == nil { maxHR = health.maxHR }
+        checkMaxHR()
+    }
+
+    /// A year's highest far under the age estimate was no max effort: use the
+    /// estimate and say so. No reading at all also falls back to the estimate.
+    mutating func checkMaxHR() {
+        guard let years = age.value else { return }
+        let estimate = ZoneCalculator.ageFormulaMaxHR(age: years)
+        switch (maxHR.source, maxHR.value) {
+        case (.healthYear, let observed?) where !ZoneCalculator.isPlausibleMax(observed: observed, age: years):
+            maxHR = .init(value: estimate, source: .estimated(observed: observed))
+        case (.missing, nil):
+            maxHR = .init(value: estimate, source: .estimated(observed: nil))
+        case (.estimated(let observed), _):
+            // Age changed: follow it.
+            maxHR = .init(value: estimate, source: .estimated(observed: observed))
+        default:
+            break
+        }
     }
 
     func profile() -> RiderProfile? {
         guard let massKg = mass.value, let heightCm = height.value, let age = age.value else { return nil }
         return RiderProfile(
             massKg: massKg, heightCm: heightCm, age: age, sex: sex.value ?? .male,
-            bodyFatPercent: bodyFat.value, restingHR: restingHR.value, maxHR: maxHR.value,
+            // An estimated max stays out of the profile, so the zones say "Age formula".
+            bodyFatPercent: bodyFat.value, restingHR: restingHR.value,
+            maxHR: { if case .estimated = maxHR.source { return nil } else { return maxHR.value } }(),
             lthr: lthr.map { Int($0) }, ftp: ftp.map { Int($0) }, labEfficiency: labEfficiencyPercent.map { $0 / 100 },
             onHRMedication: medication, hoursPerWeek: hours,
             zone2Floor: zone2Floor, zone2Ceiling: zone2Ceiling
@@ -264,7 +287,8 @@ struct FieldLink<Destination: View>: View {
                         .foregroundStyle(FlasColor.white)
                     Text(field.source.label)
                         .font(FlasFont.body(11))
-                        .foregroundStyle(field.value == nil ? FlasColor.amber : FlasColor.dim)
+                        .foregroundStyle(field.value == nil || field.source.needsAttention ? FlasColor.amber : FlasColor.dim)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer()
                 Number(text: field.value ?? "Set", size: 15, color: field.value == nil ? FlasColor.amber : FlasColor.white)

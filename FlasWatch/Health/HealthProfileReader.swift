@@ -5,14 +5,26 @@ import FlasCore
 /// Where a first-run value came from, shown next to it.
 enum FieldSource: Equatable {
     case health, health30Day, healthYear, entered, missing
+    /// From the age formula; `observed` is a year's highest that looked too low to be a max.
+    case estimated(observed: Int?)
 
     var label: String {
         switch self {
         case .health: "From Health"
-        case .health30Day: "Health, 30-day average"
+        case .health30Day: "Health, typical over 30 days"
         case .healthYear: "Highest in Health this year"
         case .entered: "Entered"
         case .missing: "Needed"
+        case .estimated(let observed?): "Estimated from age. Health's highest, \(observed), looks low"
+        case .estimated(nil): "Estimated from age"
+        }
+    }
+
+    /// Worth a second look: shown amber.
+    var needsAttention: Bool {
+        switch self {
+        case .missing, .estimated(observed: _?): true
+        default: false
         }
     }
 }
@@ -127,9 +139,14 @@ final class HealthProfileReader {
     }
 
     /// Highest heart rate in a year of samples, offered for confirmation (the rider can edit it).
+    /// Flås's own samples are left out: they repeat the watch's, or in the
+    /// simulator they are the simulated heart.
     private func highestHeartRate(days: Int) async -> Int? {
         let start = Calendar.current.date(byAdding: .day, value: -days, to: .now)
-        let predicate = HKQuery.predicateForSamples(withStart: start, end: nil)
+        let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+            HKQuery.predicateForSamples(withStart: start, end: nil),
+            NSCompoundPredicate(notPredicateWithSubpredicate: HKQuery.predicateForObjects(from: HKSource.default())),
+        ])
         let descriptor = HKStatisticsQueryDescriptor(
             predicate: .quantitySample(type: HKQuantityType(.heartRate), predicate: predicate),
             options: .discreteMax
