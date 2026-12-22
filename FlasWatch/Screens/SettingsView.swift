@@ -28,8 +28,16 @@ struct SettingsView: View {
                     Text("Imperial · lb, in").tag(UnitSystem.imperial)
                 }
                 .flasRow()
-                Picker("Zone 2 default", selection: $profiles.settings.position) {
-                    ForEach(ZonePosition.allCases, id: \.self) { Text($0.label).tag($0) }
+                NavigationLink {
+                    OptionList(title: "Zone 2", options: ZonePosition.allCases.map { ($0, $0.label, $0.purpose) },
+                               selection: $profiles.settings.position, footer: ZonePosition.footer)
+                } label: {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Where in Zone 2")
+                        Text(profiles.settings.position.label)
+                            .font(FlasFont.body(12))
+                            .foregroundStyle(FlasColor.dim)
+                    }
                 }
                 .flasRow()
                 Toggle("Hold watts by default", isOn: $profiles.settings.holdWatts)
@@ -41,15 +49,7 @@ struct SettingsView: View {
             Section {
                 NavigationLink("Your numbers") { FirstRunView(profiles: profiles, trainer: trainer, health: nil, editing: true) }
                     .flasRow()
-                NavigationLink("Zones") {
-                    if let zones = profiles.zones, let profile = profiles.profile {
-                        ZonesView(zones: zones, indicative: profile.onHRMedication)
-                    } else {
-                        ContentUnavailableView("No zones yet", systemImage: "heart.text.square",
-                                               description: Text("Set your numbers first."))
-                            .navigationTitle("Zones")
-                    }
-                }
+                NavigationLink("Zones") { ZonesSettingsView(profiles: profiles) }
                 .flasRow()
             }
 

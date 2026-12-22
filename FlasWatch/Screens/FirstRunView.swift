@@ -77,8 +77,11 @@ struct FirstRunView: View {
             VStack(alignment: .leading, spacing: 8) {
                 header("Your zones", 3)
                 if let profile = draft.profile() {
-                    ZonesTable(zones: ZoneCalculator.table(for: profile, ceilingAdjustment: profiles.learned.zone2CeilingAdjustment),
-                               indicative: profile.onHRMedication)
+                    let zones = ZoneCalculator.table(for: profile, ceilingAdjustment: previewAdjustment)
+                    ZonesTable(zones: zones, indicative: profile.onHRMedication)
+                    OptionRow(label: "ZONE 2", value: zone2RowText(zones, custom: draft.zone2Ceiling != nil)) {
+                        ZoneAdjustView(base: profile, floor: $draft.zone2Floor, ceiling: $draft.zone2Ceiling)
+                    }
                 }
                 NavigationLink("Looks right") { trainerPage }
                     .tint(FlasColor.ice)
@@ -104,6 +107,13 @@ struct FirstRunView: View {
     }
 
     private var units: UnitSystem { profiles.settings.units }
+
+    /// Drift's learned nudge applies until the rider sets Zone 2 differently.
+    private var previewAdjustment: Int {
+        let saved = profiles.profile
+        let unchanged = saved?.zone2Floor == draft.zone2Floor && saved?.zone2Ceiling == draft.zone2Ceiling
+        return unchanged ? profiles.learned.zone2CeilingAdjustment : 0
+    }
 
     private func header(_ title: String, _ index: Int) -> some View {
         HStack(alignment: .firstTextBaseline) {
@@ -160,6 +170,8 @@ struct Draft: Equatable {
     var labEfficiencyPercent: Double?
     var medication = false
     var hours: Double = 3
+    var zone2Floor: Int?
+    var zone2Ceiling: Int?
 
     init() {}
 
@@ -176,6 +188,8 @@ struct Draft: Equatable {
         labEfficiencyPercent = profile.labEfficiency.map { $0 * 100 }
         medication = profile.onHRMedication
         hours = profile.hoursPerWeek
+        zone2Floor = profile.zone2Floor
+        zone2Ceiling = profile.zone2Ceiling
     }
 
     static var demo: Draft {
@@ -206,7 +220,8 @@ struct Draft: Equatable {
             massKg: massKg, heightCm: heightCm, age: age, sex: sex.value ?? .male,
             bodyFatPercent: bodyFat.value, restingHR: restingHR.value, maxHR: maxHR.value,
             lthr: lthr.map { Int($0) }, ftp: ftp.map { Int($0) }, labEfficiency: labEfficiencyPercent.map { $0 / 100 },
-            onHRMedication: medication, hoursPerWeek: hours
+            onHRMedication: medication, hoursPerWeek: hours,
+            zone2Floor: zone2Floor, zone2Ceiling: zone2Ceiling
         )
     }
 }

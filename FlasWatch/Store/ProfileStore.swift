@@ -39,7 +39,15 @@ final class ProfileStore {
 
     @ObservationIgnored private let defaults: UserDefaults
 
-    var profile: RiderProfile? { didSet { save() } }
+    var profile: RiderProfile? {
+        didSet {
+            // A Zone 2 the rider just set stands as set: drop what drift had learned.
+            if oldValue?.zone2Floor != profile?.zone2Floor || oldValue?.zone2Ceiling != profile?.zone2Ceiling {
+                learned.zone2CeilingAdjustment = 0
+            }
+            save()
+        }
+    }
     var settings: AppSettings { didSet { save() } }
     var learned: LearnedValues { didSet { save() } }
     var firstRunDone: Bool { didSet { save() } }

@@ -97,3 +97,23 @@ struct DemoFTP: View {
                              help: "From a power test. Flås never sets the trainer above 85 % of it.")
     }
 }
+
+/// Zone 2 set to 115–130, for `-FlasDemoScreen zone2`.
+struct DemoZone2: View {
+    @State private var floor: Int? = 115
+    @State private var ceiling: Int? = 130
+
+    var body: some View {
+        ZoneAdjustView(base: Demo.profile, floor: $floor, ceiling: $ceiling)
+    }
+}
+
+/// Where in Zone 2, with what each choice is for: `-FlasDemoScreen position`.
+struct DemoPosition: View {
+    @State private var position = ZonePosition.high
+
+    var body: some View {
+        OptionList(title: "Zone 2", options: ZonePosition.allCases.map { ($0, $0.label, $0.purpose) },
+                   selection: $position, footer: ZonePosition.footer)
+    }
+}

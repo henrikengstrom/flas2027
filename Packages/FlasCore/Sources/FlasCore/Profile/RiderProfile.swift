@@ -18,11 +18,17 @@ public struct RiderProfile: Codable, Equatable, Sendable {
     public var labEfficiency: Double?
     public var onHRMedication: Bool
     public var hoursPerWeek: Double
+    /// Zone 2 set by the rider, e.g. the top from a talk test (the highest
+    /// heart rate at which they can still talk in full sentences). Beats every
+    /// formula when set; the bottom is optional.
+    public var zone2Floor: Int?
+    public var zone2Ceiling: Int?
 
     public init(
         massKg: Double, heightCm: Double, age: Int, sex: Sex, bodyFatPercent: Double? = nil,
         restingHR: Int? = nil, maxHR: Int? = nil, lthr: Int? = nil, ftp: Int? = nil,
-        labEfficiency: Double? = nil, onHRMedication: Bool = false, hoursPerWeek: Double = 3
+        labEfficiency: Double? = nil, onHRMedication: Bool = false, hoursPerWeek: Double = 3,
+        zone2Floor: Int? = nil, zone2Ceiling: Int? = nil
     ) {
         self.massKg = massKg
         self.heightCm = heightCm
@@ -36,6 +42,8 @@ public struct RiderProfile: Codable, Equatable, Sendable {
         self.labEfficiency = labEfficiency
         self.onHRMedication = onHRMedication
         self.hoursPerWeek = hoursPerWeek
+        self.zone2Floor = zone2Floor
+        self.zone2Ceiling = zone2Ceiling
     }
 
     /// Body fat if known, otherwise a population default (25 % female, 18 % male).

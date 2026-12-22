@@ -34,6 +34,74 @@ final class ZoneTests: XCTestCase {
         XCTAssertEqual(table.zone2, 130...143)
     }
 
+    func testTalkTestCeilingSetsZone2Top() {
+        var rider = profile()
+        rider.zone2Ceiling = 130
+        let table = ZoneCalculator.table(for: rider, ceilingAdjustment: 0)
+        XCTAssertEqual(table.method, .custom)
+        // Reserve widths (12.4 bpm) kept, shifted so Zone 3 starts at 131.
+        XCTAssertEqual(table.lowerBounds, [106, 119, 131, 143, 156])
+        XCTAssertEqual(table.zone2, 119...130)
+        XCTAssertEqual(table.range(zone: 5), 156...176)
+    }
+
+    func testCustomRangeSetsZone2AndOtherZonesTakeItsWidth() {
+        var rider = profile()
+        rider.zone2Floor = 115
+        rider.zone2Ceiling = 130
+        let table = ZoneCalculator.table(for: rider, ceilingAdjustment: 0)
+        XCTAssertEqual(table.method, .custom)
+        // Zone 2 is 16 beats wide; Z1 below it and Z3, Z4 above it are too.
+        XCTAssertEqual(table.lowerBounds, [99, 115, 131, 147, 163])
+        XCTAssertEqual(table.zone2, 115...130)
+        XCTAssertEqual(table.range(zone: 1), 99...114)
+        XCTAssertEqual(table.range(zone: 5), 163...176)
+    }
+
+    func testCustomRangeNearMaxKeepsZonesInOrderAndUnderMax() {
+        var rider = profile()
+        rider.zone2Floor = 150
+        rider.zone2Ceiling = 165
+        let bounds = ZoneCalculator.table(for: rider, ceilingAdjustment: 0).lowerBounds
+        XCTAssertEqual(Array(bounds[1...2]), [150, 166])
+        XCTAssertEqual(bounds, bounds.sorted())
+        XCTAssertEqual(Set(bounds).count, 5)
+        XCTAssertLessThanOrEqual(bounds[4], 176)
+    }
+
+    func testTalkTestBeatsLTHR() {
+        var rider = profile(lthr: 160)
+        rider.zone2Ceiling = 130
+        let table = ZoneCalculator.table(for: rider, ceilingAdjustment: 0)
+        XCTAssertEqual(table.method, .custom)
+        XCTAssertEqual(table.zone2.upperBound, 130)
+    }
+
+    func testTalkTestWithoutRestOrMaxUsesAgeFormulaWidths() {
+        var rider = profile(rest: nil, max: nil, age: 45)
+        rider.zone2Ceiling = 130
+        let table = ZoneCalculator.table(for: rider, ceilingAdjustment: 0)
+        XCTAssertEqual(table.method, .custom)
+        XCTAssertEqual(table.zone2.upperBound, 130)
+        XCTAssertEqual(table.maxHR, 177)
+    }
+
+    func testTalkTestCeilingNearMaxKeepsZonesInOrderAndUnderMax() {
+        var rider = profile()
+        rider.zone2Ceiling = 172
+        let bounds = ZoneCalculator.table(for: rider, ceilingAdjustment: 0).lowerBounds
+        XCTAssertEqual(bounds[2], 173)
+        XCTAssertEqual(bounds, bounds.sorted())
+        XCTAssertEqual(Set(bounds).count, 5)
+        XCTAssertLessThanOrEqual(bounds[4], 176)
+    }
+
+    func testDriftAdjustmentStillMovesATalkTestCeiling() {
+        var rider = profile()
+        rider.zone2Ceiling = 130
+        XCTAssertEqual(ZoneCalculator.table(for: rider, ceilingAdjustment: -2).zone2, 119...128)
+    }
+
     func testTargetPosition() {
         let table = ZoneCalculator.table(for: profile(), ceilingAdjustment: 0)
         XCTAssertEqual(table.target(position: 2.0 / 3.0), 134)

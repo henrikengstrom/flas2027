@@ -77,6 +77,8 @@ struct DemoRouter: View {
         case "talk": TalkTestSheet { _ in }
         case "weight": DemoMeasure(title: "Weight", measure: .weight, value: 85, range: 35...200, profiles: model.profiles)
         case "ftp": DemoFTP()
+        case "zone2": DemoZone2()
+        case "position": DemoPosition()
         case "height": DemoMeasure(title: "Height", measure: .height, value: 182, range: 130...215, profiles: model.profiles)
         default: Text("Unknown demo screen \(name)")
         }

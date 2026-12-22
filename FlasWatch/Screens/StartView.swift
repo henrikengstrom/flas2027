@@ -42,13 +42,15 @@ struct StartView: View {
                 TrainerLine(trainer: trainer)
 
                 OptionRow(label: "HOLD", value: profiles.settings.holdWatts ? "Watts" : "Heart rate") {
-                    OptionList(title: "Hold", options: [(false, "Heart rate"), (true, "Watts")],
-                               selection: $profiles.settings.holdWatts)
+                    OptionList(title: "Hold", options: [
+                        (false, "Heart rate", "Flås changes the watts to keep your heart in Zone 2."),
+                        (true, "Watts", "Flås keeps the watts steady and only shows your heart rate. For heart-rate medication, or a fixed-power ride."),
+                    ], selection: $profiles.settings.holdWatts)
                 }
 
                 OptionRow(label: "ZONE 2", value: positionText(profiles.settings.position)) {
-                    OptionList(title: "Zone 2", options: ZonePosition.allCases.map { ($0, positionText($0)) },
-                               selection: $profiles.settings.position)
+                    OptionList(title: "Zone 2", options: ZonePosition.allCases.map { ($0, positionText($0), $0.purpose) },
+                               selection: $profiles.settings.position, footer: ZonePosition.footer)
                 }
 
                 OptionRow(label: "RIDES", value: "History") { HistoryView() }
@@ -125,33 +127,65 @@ struct OptionRow<Destination: View>: View {
 /// Pick one: tap a row, it's ticked and you're back.
 struct OptionList<Value: Hashable>: View {
     let title: String
-    let options: [(value: Value, label: String)]
+    /// Each option with a line on what it's for.
+    let options: [(value: Value, label: String, detail: String)]
     @Binding var selection: Value
+    var footer: String? = nil
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         List {
-            ForEach(options.indices, id: \.self) { index in
-                let option = options[index]
-                Button {
-                    selection = option.value
-                    dismiss()
-                } label: {
-                    HStack {
-                        Text(option.label)
-                            .font(FlasFont.body(16))
-                            .foregroundStyle(FlasColor.white)
-                        Spacer()
-                        if option.value == selection {
-                            Image(systemName: "checkmark").foregroundStyle(FlasColor.ice)
+            Section {
+                ForEach(options.indices, id: \.self) { index in
+                    let option = options[index]
+                    Button {
+                        selection = option.value
+                        dismiss()
+                    } label: {
+                        HStack(alignment: .top) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(option.label)
+                                    .font(FlasFont.body(16))
+                                    .foregroundStyle(FlasColor.white)
+                                Text(option.detail)
+                                    .font(FlasFont.body(12))
+                                    .foregroundStyle(FlasColor.dim)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            Spacer(minLength: 4)
+                            if option.value == selection {
+                                Image(systemName: "checkmark")
+                                    .foregroundStyle(FlasColor.ice)
+                                    .padding(.top, 3)
+                            }
                         }
+                        .padding(.vertical, 4)
                     }
+                    .flasRow()
                 }
-                .flasRow()
+            } footer: {
+                if let footer {
+                    Text(footer)
+                        .font(FlasFont.body(12))
+                        .foregroundStyle(FlasColor.dim)
+                }
             }
         }
         .navigationTitle(title)
     }
+}
+
+extension ZonePosition {
+    /// Why you'd ride here: shown under each choice.
+    var purpose: String {
+        switch self {
+        case .low: "An easy day: long rides, heat, tired legs or recovery. Drifts least."
+        case .middle: "Steady base work. The everyday choice."
+        case .high: "The most aerobic training per hour while staying in Zone 2. Suits shorter rides; drifts toward Zone 3 sooner."
+        }
+    }
+
+    static let footer = "All three are Zone 2. Lower burns a larger share of fat; higher trains the heart and legs harder."
 }
 
 /// "● KICKR BIKE SHIFT connected · 176 W". Ice when Flås has control, amber

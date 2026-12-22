@@ -4,7 +4,7 @@ public enum ZoneState: String, Codable, Sendable {
 }
 
 public enum ZoneMethod: String, Codable, Sendable {
-    case ageFormula, heartRateReserve, lthr
+    case ageFormula, heartRateReserve, lthr, custom
 
     /// Shown under the zones so the rider can tell a guess from a measurement.
     public var label: String {
@@ -12,6 +12,7 @@ public enum ZoneMethod: String, Codable, Sendable {
         case .ageFormula: "Age formula"
         case .heartRateReserve: "Heart rate reserve"
         case .lthr: "Threshold heart rate"
+        case .custom: "Set by you"
         }
     }
 }
