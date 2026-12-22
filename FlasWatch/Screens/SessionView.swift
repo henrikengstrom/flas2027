@@ -16,8 +16,11 @@ struct SessionView: View {
                 AlwaysOnView(snapshot: snapshot)
             } else {
                 TabView(selection: $page) {
-                    ControlScreen(engine: engine, snapshot: snapshot).tag(0)
-                    MetricPages(snapshot: snapshot, history: engine.burnHistory, liveSince: engine.snapshotDate, autoCycle: autoCycle).tag(1)
+                    NavigationStack { ControlScreen(engine: engine, snapshot: snapshot) }.tag(0)
+                    NavigationStack {
+                        MetricPages(snapshot: snapshot, history: engine.burnHistory, liveSince: engine.snapshotDate, autoCycle: autoCycle)
+                    }
+                    .tag(1)
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
                 .sheet(isPresented: Binding(get: { engine.pendingTalkTest != nil }, set: { if !$0 { engine.pendingTalkTest = nil } })) {

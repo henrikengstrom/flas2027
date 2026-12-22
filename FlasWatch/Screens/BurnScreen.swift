@@ -10,7 +10,6 @@ struct BurnScreen: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            ScreenHeader { Chip(text: "BURN", color: FlasColor.white, outline: Color(hex: 0x2A405A)) }
             HStack(alignment: .lastTextBaseline, spacing: 8) {
                 Number(text: Format.whole(snapshot.totalKcal), size: 44)
                 VStack(alignment: .leading, spacing: 0) {
@@ -42,6 +41,7 @@ struct BurnScreen: View {
             }
         }
         .padding(.horizontal, 6)
+        .flasHeader { Chip(text: "BURN", color: FlasColor.white, outline: Color(hex: 0x2A405A)) }
     }
 }
 

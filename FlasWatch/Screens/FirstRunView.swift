@@ -1,0 +1,334 @@
+import SwiftUI
+import FlasCore
+
+/// First run: everything Health knows, shown with its source, for the rider to
+/// confirm. Missing values are amber and open a crown picker.
+struct FirstRunView: View {
+    @Bindable var profiles: ProfileStore
+    let trainer: any TrainerLink
+    var health: HealthProfileReader?
+    var editing = false
+
+    @State private var step = 1
+    @State private var draft = Draft()
+    @State private var loaded = false
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        Group {
+            switch step {
+            case 1: numbersPage
+            case 2: extrasPage
+            case 3: zonesPage
+            default: trainerPage
+            }
+        }
+        .task { await load() }
+    }
+
+    // MARK: Pages
+
+    private var numbersPage: some View {
+        List {
+            header("Your numbers", 1)
+            FieldLink(label: "WEIGHT", field: draft.mass.map { String(format: "%.1f kg", $0) }) {
+                NumberEditor(title: "Weight", unit: "kg", value: fieldBinding($draft, \.mass, default: 75), range: 35...200, step: 0.5, decimals: 1)
+            }
+            FieldLink(label: "HEIGHT", field: draft.height.map { "\(Int($0)) cm" }) {
+                NumberEditor(title: "Height", unit: "cm", value: fieldBinding($draft, \.height, default: 175), range: 130...215, step: 1)
+            }
+            FieldLink(label: "BODY FAT", field: draft.bodyFat.map { "\(Int($0.rounded())) %" }) {
+                BodyFatEditor(draft: $draft)
+            }
+            FieldLink(label: "RESTING HR", field: draft.restingHR.map { "\($0)" }) {
+                NumberEditor(title: "Resting heart rate", unit: "bpm", value: fieldBinding($draft, \.restingHR, default: 60), range: 35...100, step: 1)
+            }
+            FieldLink(label: "MAX HR", field: draft.maxHR.map { "\($0)" }) {
+                NumberEditor(title: "Max heart rate", unit: "bpm", value: fieldBinding($draft, \.maxHR, default: 180), range: 120...220, step: 1)
+            }
+            nextButton("Looks right", enabled: draft.mass.value != nil && draft.height.value != nil)
+        }
+    }
+
+    private var extrasPage: some View {
+        List {
+            header("About you", 2)
+            FieldLink(label: "AGE", field: draft.age.map { "\($0)" }) {
+                NumberEditor(title: "Age", unit: "years", value: fieldBinding($draft, \.age, default: 40), range: 14...95, step: 1)
+            }
+            Picker("Sex", selection: Binding(get: { draft.sex.value ?? .male }, set: { draft.sex = .init(value: $0, source: .entered) })) {
+                Text("Female").tag(Sex.female)
+                Text("Male").tag(Sex.male)
+            }
+            Toggle("Medication that changes heart rate", isOn: $draft.medication)
+            OptionalNumberLink(label: "LTHR", unit: "bpm", value: $draft.lthr, range: 100...210, fallback: 160)
+            OptionalNumberLink(label: "FTP", unit: "W", value: $draft.ftp, range: 80...500, fallback: 220)
+            OptionalNumberLink(label: "LAB EFFICIENCY", unit: "%", value: $draft.labEfficiencyPercent, range: 15...28, fallback: 21)
+            FieldLink(label: "RIDING A WEEK", field: .init(value: String(format: "%.0f h", draft.hours), source: .entered)) {
+                NumberEditor(title: "Hours riding a week", unit: "h", value: $draft.hours, range: 0...25, step: 1)
+            }
+            nextButton("Looks right", enabled: draft.age.value != nil)
+        }
+    }
+
+    private var zonesPage: some View {
+        VStack(spacing: 6) {
+            if let profile = draft.profile() {
+                ZonesView(zones: ZoneCalculator.table(for: profile, ceilingAdjustment: profiles.learned.zone2CeilingAdjustment),
+                          indicative: profile.onHRMedication, title: "Your zones 3 / 4")
+            }
+            Button("Looks right") { step = 4 }.tint(FlasColor.ice)
+        }
+    }
+
+    private var trainerPage: some View {
+        VStack(spacing: 10) {
+            Label2(text: "Your trainer 4 / 4", color: FlasColor.white, size: 12)
+            Text("Close the Wahoo app so Flås can take control of the trainer.")
+                .font(FlasFont.body(13))
+                .foregroundStyle(FlasColor.dim)
+                .multilineTextAlignment(.center)
+            TrainerLine(trainer: trainer)
+            Button(trainer.state.isControlling ? "Done" : "Done for now") { finish() }
+                .tint(FlasColor.ice)
+        }
+        .padding(.horizontal, 6)
+        .onAppear { trainer.start() }
+    }
+
+    private func header(_ title: String, _ index: Int) -> some View {
+        HStack {
+            Text(title).font(FlasFont.body(14)).foregroundStyle(FlasColor.white)
+            Spacer()
+            Label2(text: "\(index) / 4")
+        }
+        .listRowBackground(Color.clear)
+    }
+
+    private func nextButton(_ title: String, enabled: Bool) -> some View {
+        Button(title) { step += 1 }
+            .disabled(!enabled)
+            .foregroundStyle(enabled ? FlasColor.ice : FlasColor.dim)
+    }
+
+    // MARK: Data
+
+    private func load() async {
+        guard !loaded else { return }
+        loaded = true
+        if let profile = profiles.profile {
+            draft = Draft(profile: profile)
+            if editing { return }
+        }
+        if let health {
+            try? await health.requestAuthorization()
+            draft.merge(await health.readDraft())
+        } else if Demo.requestedScreen != nil {
+            draft = Draft.demo
+        }
+    }
+
+    private func finish() {
+        guard let profile = draft.profile() else { return }
+        profiles.profile = profile
+        profiles.firstRunDone = true
+        if editing { dismiss() }
+    }
+}
+
+/// What first run is building, with where each value came from.
+struct Draft: Equatable {
+    var mass: ProfileField<Double> = .missing
+    var height: ProfileField<Double> = .missing
+    var bodyFat: ProfileField<Double> = .missing
+    var age: ProfileField<Int> = .missing
+    var sex: ProfileField<Sex> = .missing
+    var restingHR: ProfileField<Int> = .missing
+    var maxHR: ProfileField<Int> = .missing
+    var lthr: Double?
+    var ftp: Double?
+    var labEfficiencyPercent: Double?
+    var medication = false
+    var hours: Double = 3
+
+    init() {}
+
+    init(profile: RiderProfile) {
+        mass = .init(value: profile.massKg, source: .entered)
+        height = .init(value: profile.heightCm, source: .entered)
+        bodyFat = profile.bodyFatPercent.map { .init(value: $0, source: .entered) } ?? .missing
+        age = .init(value: profile.age, source: .entered)
+        sex = .init(value: profile.sex, source: .entered)
+        restingHR = profile.restingHR.map { .init(value: $0, source: .entered) } ?? .missing
+        maxHR = profile.maxHR.map { .init(value: $0, source: .entered) } ?? .missing
+        lthr = profile.lthr.map(Double.init)
+        ftp = profile.ftp.map(Double.init)
+        labEfficiencyPercent = profile.labEfficiency.map { $0 * 100 }
+        medication = profile.onHRMedication
+        hours = profile.hoursPerWeek
+    }
+
+    static var demo: Draft {
+        var draft = Draft(profile: Demo.profile)
+        draft.mass.source = .health
+        draft.height.source = .health
+        draft.bodyFat = .missing
+        draft.restingHR.source = .health30Day
+        draft.maxHR.source = .healthYear
+        draft.age.source = .health
+        draft.sex.source = .health
+        return draft
+    }
+
+    mutating func merge(_ health: ProfileDraft) {
+        if mass.value == nil { mass = health.mass }
+        if height.value == nil { height = health.height }
+        if bodyFat.value == nil { bodyFat = health.bodyFat }
+        if age.value == nil { age = health.age }
+        if sex.value == nil { sex = health.sex }
+        if restingHR.value == nil { restingHR = health.restingHR }
+        if maxHR.value == nil { maxHR = health.maxHR }
+    }
+
+    func profile() -> RiderProfile? {
+        guard let massKg = mass.value, let heightCm = height.value, let age = age.value else { return nil }
+        return RiderProfile(
+            massKg: massKg, heightCm: heightCm, age: age, sex: sex.value ?? .male,
+            bodyFatPercent: bodyFat.value, restingHR: restingHR.value, maxHR: maxHR.value,
+            lthr: lthr.map { Int($0) }, ftp: ftp.map { Int($0) }, labEfficiency: labEfficiencyPercent.map { $0 / 100 },
+            onHRMedication: medication, hoursPerWeek: hours
+        )
+    }
+}
+
+/// Binding for an editor; writing marks the value as entered by the rider.
+@MainActor
+func fieldBinding(_ draft: Binding<Draft>, _ path: WritableKeyPath<Draft, ProfileField<Double>>, default value: Double) -> Binding<Double> {
+    Binding(
+        get: { draft.wrappedValue[keyPath: path].value ?? value },
+        set: { draft.wrappedValue[keyPath: path] = .init(value: $0, source: .entered) }
+    )
+}
+
+@MainActor
+func fieldBinding(_ draft: Binding<Draft>, _ path: WritableKeyPath<Draft, ProfileField<Int>>, default value: Int) -> Binding<Double> {
+    Binding(
+        get: { Double(draft.wrappedValue[keyPath: path].value ?? value) },
+        set: { draft.wrappedValue[keyPath: path] = .init(value: Int($0.rounded()), source: .entered) }
+    )
+}
+
+/// A first-run row: label with its source, value on the right, amber when missing.
+struct FieldLink<Destination: View>: View {
+    let label: String
+    let field: ProfileField<String>
+    @ViewBuilder var destination: Destination
+
+    init(label: String, field: ProfileField<String>, @ViewBuilder destination: () -> Destination) {
+        self.label = label
+        self.field = field
+        self.destination = destination()
+    }
+
+    var body: some View {
+        NavigationLink { destination } label: {
+            HStack {
+                Label2(text: "\(label) · \(field.source.label)", color: field.value == nil ? FlasColor.amber : FlasColor.dim, size: 9)
+                Spacer()
+                Number(text: field.value ?? "SET", size: 15, color: field.value == nil ? FlasColor.amber : FlasColor.white)
+            }
+        }
+    }
+}
+
+extension ProfileField {
+    func map(_ transform: (T) -> String) -> ProfileField<String> {
+        ProfileField<String>(value: value.map(transform), source: source)
+    }
+}
+
+/// Optional typed value (LTHR, FTP, lab efficiency): "None" until set.
+struct OptionalNumberLink: View {
+    let label: String
+    let unit: String
+    @Binding var value: Double?
+    let range: ClosedRange<Double>
+    let fallback: Double
+
+    var body: some View {
+        NavigationLink {
+            VStack {
+                NumberEditor(title: label.capitalized, unit: unit,
+                             value: Binding(get: { value ?? fallback }, set: { value = $0 }), range: range, step: 1)
+                if value != nil {
+                    Button("Clear", role: .destructive) { value = nil }
+                }
+            }
+        } label: {
+            HStack {
+                Label2(text: "\(label) · OPTIONAL", size: 9)
+                Spacer()
+                Number(text: value.map { "\(Int($0))" } ?? "–", size: 15)
+            }
+        }
+    }
+}
+
+/// Big number turned with the crown.
+struct NumberEditor: View {
+    let title: String
+    let unit: String
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    let step: Double
+    var decimals = 0
+
+    var body: some View {
+        VStack(spacing: 4) {
+            Label2(text: title)
+            Number(text: String(format: "%.\(decimals)f", value), size: 44, color: FlasColor.white)
+            Label2(text: unit + " · TURN THE CROWN")
+        }
+        .focusable()
+        .digitalCrownRotation($value, from: range.lowerBound, through: range.upperBound, by: step, sensitivity: .medium, isContinuous: false)
+    }
+}
+
+/// Body fat: type it, or measure neck, waist (and hip) with a tape.
+struct BodyFatEditor: View {
+    @Binding var draft: Draft
+    @State private var neck = 38.0
+    @State private var waist = 88.0
+    @State private var hip = 98.0
+
+    var body: some View {
+        List {
+            NavigationLink("Type it") {
+                NumberEditor(title: "Body fat", unit: "%", value: Binding(
+                    get: { draft.bodyFat.value ?? 20 },
+                    set: { draft.bodyFat = .init(value: $0, source: .entered) }
+                ), range: 3...55, step: 1)
+            }
+            Section("Tape method") {
+                NavigationLink("Neck \(Int(neck)) cm") { NumberEditor(title: "Neck", unit: "cm", value: $neck, range: 25...60, step: 1) }
+                NavigationLink("Waist \(Int(waist)) cm") { NumberEditor(title: "Waist at navel", unit: "cm", value: $waist, range: 50...160, step: 1) }
+                if draft.sex.value == .female {
+                    NavigationLink("Hip \(Int(hip)) cm") { NumberEditor(title: "Hip", unit: "cm", value: $hip, range: 60...170, step: 1) }
+                }
+                if let estimate {
+                    Button("Use \(Int(estimate.rounded())) %") { draft.bodyFat = .init(value: estimate, source: .entered) }
+                        .foregroundStyle(FlasColor.ice)
+                } else {
+                    Text("Those measurements don't give an estimate.").font(FlasFont.body(12)).foregroundStyle(FlasColor.dim)
+                }
+            }
+        }
+        .navigationTitle("Body fat")
+    }
+
+    private var estimate: Double? {
+        guard let height = draft.height.value else { return nil }
+        let sex = draft.sex.value ?? .male
+        return BodyFat.navy(sex: sex, heightCm: height, neckCm: neck, waistCm: waist, hipCm: sex == .female ? hip : nil)
+    }
+}

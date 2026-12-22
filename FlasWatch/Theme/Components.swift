@@ -48,16 +48,12 @@ struct Chip: View {
     }
 }
 
-/// Header row: chip on the left. The system draws the time on the right.
-struct ScreenHeader<Leading: View>: View {
-    @ViewBuilder var leading: Leading
-
-    var body: some View {
-        HStack {
-            leading
-            Spacer(minLength: 0)
+extension View {
+    /// The screen's chip sits top-left, on the same line as the system clock.
+    func flasHeader<Chip: View>(@ViewBuilder _ chip: () -> Chip) -> some View {
+        toolbar {
+            ToolbarItem(placement: .topBarLeading) { chip() }
         }
-        .frame(height: 18)
     }
 }
 

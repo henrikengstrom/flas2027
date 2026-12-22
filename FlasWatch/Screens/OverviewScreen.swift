@@ -11,7 +11,6 @@ struct OverviewScreen: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            ScreenHeader { Chip(text: chipText, color: chipColor) }
             elapsed
             row(value: Format.whole(snapshot.activeKcal), unit: "ACTIVE\nCAL")
             row(value: Format.whole(snapshot.totalKcal), unit: "TOTAL\nCAL")
@@ -22,6 +21,7 @@ struct OverviewScreen: View {
             RotatingSlot(snapshot: snapshot)
         }
         .padding(.horizontal, 6)
+        .flasHeader { Chip(text: chipText, color: chipColor) }
     }
 
     private var chipText: String {

@@ -44,6 +44,10 @@ struct DemoRouter: View {
     let model: AppModel
 
     var body: some View {
+        NavigationStack { screen }
+    }
+
+    @ViewBuilder private var screen: some View {
         switch name {
         case "launch": LaunchView(trainer: model.trainer)
         case "zone": ZoneScreen(snapshot: Demo.snapshot())
@@ -55,9 +59,9 @@ struct DemoRouter: View {
         case "aod": AlwaysOnView(snapshot: Demo.snapshot())
         case "summary": SummaryView(summary: Demo.summary) {}
         case "zones": ZonesView(zones: Demo.zones, indicative: false)
-        case "history": NavigationStack { HistoryView(demoTrend: Demo.trend) }
-        case "firstrun": NavigationStack { FirstRunView(profiles: model.profiles, trainer: model.trainer, health: nil) }
-        case "start": NavigationStack { StartView(profiles: model.profiles, trainer: model.trainer) { _ in } }
+        case "history": HistoryView(demoTrend: Demo.trend)
+        case "firstrun": FirstRunView(profiles: model.profiles, trainer: model.trainer, health: nil)
+        case "start": StartView(profiles: model.profiles, trainer: model.trainer) { _ in }
         case "talk": TalkTestSheet { _ in }
         default: Text("Unknown demo screen \(name)")
         }
