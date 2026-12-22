@@ -1,0 +1,65 @@
+import SwiftUI
+import FlasCore
+
+/// Launch → first run (once) → Start → ride → Summary.
+struct RootView: View {
+    let model: AppModel
+    @State private var launched = false
+
+    var body: some View {
+        Group {
+            if let demo = Demo.requestedScreen {
+                DemoRouter(name: demo, model: model)
+            } else if !launched {
+                LaunchView(trainer: model.trainer)
+                    .task {
+                        model.trainer.start()
+                        try? await Task.sleep(for: .seconds(1.5))
+                        launched = true
+                    }
+            } else if let summary = model.engine.summary {
+                SummaryView(summary: summary) { model.engine.clearSummary() }
+            } else if model.engine.isRunning {
+                SessionView(engine: model.engine, autoCycle: model.profiles.settings.autoCycleScreens)
+            } else if !model.profiles.firstRunDone || model.profiles.profile == nil {
+                NavigationStack {
+                    FirstRunView(profiles: model.profiles, trainer: model.trainer, health: model.health)
+                }
+            } else {
+                NavigationStack {
+                    StartView(profiles: model.profiles, trainer: model.trainer) { plan in
+                        Task { await model.engine.start(plan: plan) }
+                    }
+                }
+            }
+        }
+        .background(FlasColor.ground)
+        .tint(FlasColor.ice)
+    }
+}
+
+/// `-FlasDemoScreen <name>` opens one screen with the drawing's sample values.
+struct DemoRouter: View {
+    let name: String
+    let model: AppModel
+
+    var body: some View {
+        switch name {
+        case "launch": LaunchView(trainer: model.trainer)
+        case "zone": ZoneScreen(snapshot: Demo.snapshot())
+        case "drifting": ZoneScreen(snapshot: Demo.snapshot(drifting: true))
+        case "overview": OverviewScreen(snapshot: Demo.snapshot())
+        case "burn": BurnScreen(snapshot: Demo.snapshot(), history: Demo.burnHistory)
+        case "engine": EngineScreen(snapshot: Demo.snapshot())
+        case "control": ControlScreen(engine: model.engine, snapshot: Demo.snapshot())
+        case "aod": AlwaysOnView(snapshot: Demo.snapshot())
+        case "summary": SummaryView(summary: Demo.summary) {}
+        case "zones": ZonesView(zones: Demo.zones, indicative: false)
+        case "history": NavigationStack { HistoryView(demoTrend: Demo.trend) }
+        case "firstrun": NavigationStack { FirstRunView(profiles: model.profiles, trainer: model.trainer, health: nil) }
+        case "start": NavigationStack { StartView(profiles: model.profiles, trainer: model.trainer) { _ in } }
+        case "talk": TalkTestSheet { _ in }
+        default: Text("Unknown demo screen \(name)")
+        }
+    }
+}

@@ -1,0 +1,83 @@
+import SwiftUI
+import FlasCore
+
+/// During a ride: Control to the left, the metric pages stacked vertically
+/// and turned with the crown, as in the Workout app. Wrist down, the
+/// always-on view keeps heart rate, the arc and elapsed time.
+struct SessionView: View {
+    let engine: SessionEngine
+    let autoCycle: Bool
+    @State private var page = 1
+    @Environment(\.isLuminanceReduced) private var luminanceReduced
+
+    var body: some View {
+        if let snapshot = engine.snapshot {
+            if luminanceReduced {
+                AlwaysOnView(snapshot: snapshot)
+            } else {
+                TabView(selection: $page) {
+                    ControlScreen(engine: engine, snapshot: snapshot).tag(0)
+                    MetricPages(snapshot: snapshot, history: engine.burnHistory, liveSince: engine.snapshotDate, autoCycle: autoCycle).tag(1)
+                }
+                .tabViewStyle(.page(indexDisplayMode: .never))
+                .sheet(isPresented: Binding(get: { engine.pendingTalkTest != nil }, set: { if !$0 { engine.pendingTalkTest = nil } })) {
+                    TalkTestSheet { passed in engine.answerTalkTest(passed: passed) }
+                }
+            }
+        } else {
+            VStack(spacing: 6) {
+                ProgressView()
+                Label2(text: engine.trainer.state.label)
+            }
+        }
+    }
+}
+
+struct MetricPages: View {
+    let snapshot: SessionSnapshot
+    let history: [Double]
+    var liveSince: Date?
+    var autoCycle = false
+    @State private var page = 0
+
+    var body: some View {
+        TabView(selection: $page) {
+            ZoneScreen(snapshot: snapshot).tag(0)
+            OverviewScreen(snapshot: snapshot, liveSince: liveSince).tag(1)
+            BurnScreen(snapshot: snapshot, history: history).tag(2)
+            EngineScreen(snapshot: snapshot).tag(3)
+        }
+        .tabViewStyle(.verticalPage)
+        .task(id: autoCycle) {
+            // Optional: advance a page every 10 s. Off by default, because the
+            // thing you glanced for may have just left.
+            guard autoCycle else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(10))
+                withAnimation { page = (page + 1) % 4 }
+            }
+        }
+    }
+}
+
+/// "Could you talk in full sentences?" at the end of each warm-up step.
+struct TalkTestSheet: View {
+    let answer: (Bool) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(spacing: 10) {
+            Text("Could you talk in full sentences?")
+                .font(FlasFont.body(15))
+                .multilineTextAlignment(.center)
+            HStack {
+                Button("Yes") { answer(true); dismiss() }.tint(FlasColor.ice)
+                Button("No") { answer(false); dismiss() }.tint(FlasColor.amber)
+            }
+        }
+        .task {
+            try? await Task.sleep(for: .seconds(30))
+            dismiss()
+        }
+    }
+}

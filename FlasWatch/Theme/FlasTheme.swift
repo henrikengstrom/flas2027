@@ -1,5 +1,4 @@
 // Flås "Night ride" theme. Mirrors theme/tokens.json.
-// Not compiled yet: written without Xcode, so check it on first build.
 // Font names assume the static Exo 2 files from Google Fonts are added to the
 // watch target and listed under "Fonts provided by application" (UIAppFonts).
 
@@ -32,17 +31,7 @@ enum FlasColor {
     static let red      = Color(hex: 0xFF5A6E)
 }
 
-enum ZoneState {
-    case below, inZone, above
-
-    var color: Color {
-        switch self {
-        case .below:  return FlasColor.steel
-        case .inZone: return FlasColor.ice
-        case .above:  return FlasColor.amber
-        }
-    }
-}
+// ZoneState lives in FlasCore; its colour is in Components.swift.
 
 enum FlasFont {
     /// Numbers that move: Extra Bold Italic.

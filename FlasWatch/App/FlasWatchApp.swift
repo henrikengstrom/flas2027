@@ -7,7 +7,7 @@ struct FlasWatchApp: App {
 
     var body: some Scene {
         WindowGroup {
-            TrainerTestView(trainer: model.trainer)
+            RootView(model: model)
         }
         .modelContainer(model.container)
     }

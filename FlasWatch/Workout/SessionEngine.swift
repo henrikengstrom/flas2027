@@ -18,6 +18,10 @@ final class SessionEngine: NSObject {
     /// Warm-up step whose talk-test question is on screen.
     var pendingTalkTest: Int?
     private(set) var errorMessage: String?
+    /// Total kcal at the end of each minute, for the Burn chart.
+    private(set) var burnHistory: [Double] = []
+    /// When the current snapshot arrived, so the elapsed clock can run between ticks.
+    private(set) var snapshotDate: Date?
 
     @ObservationIgnored let trainer: any TrainerLink
     @ObservationIgnored private let profiles: ProfileStore
@@ -63,6 +67,7 @@ final class SessionEngine: NSObject {
                               trainerRange: trainer.powerRange, startDate: startDate)
         calorieMode = profiles.settings.calorieMode
         activeSeconds = 0
+        burnHistory = [0]
         pendingPower = []
         pendingCadence = []
         kcalAtLastSample = (0, 0)
@@ -166,7 +171,9 @@ final class SessionEngine: NSObject {
         react(to: snap.events, phase: snap.phase)
         if let power { pendingPower.append(power) }
         if let cadence { pendingCadence.append(cadence) }
+        if Int(activeSeconds) % 60 == 0 { burnHistory.append(snap.totalKcal) }
         snapshot = snap
+        snapshotDate = now
         flushSamples(force: false)
 
         if snap.elapsed + 1 >= snap.duration {

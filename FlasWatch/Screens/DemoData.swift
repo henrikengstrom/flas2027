@@ -1,0 +1,74 @@
+import Foundation
+import FlasCore
+
+/// Sample state matching the drawn screens (minute 38 of a 60-minute ride),
+/// for previews and for `-FlasDemoScreen <name>` screenshots.
+enum Demo {
+    static let profile = RiderProfile.example
+    static let zones = ZoneCalculator.table(for: profile, ceilingAdjustment: 0)
+
+    /// The screen named by the launch argument, if any.
+    static var requestedScreen: String? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "-FlasDemoScreen"), index + 1 < arguments.count else { return nil }
+        return arguments[index + 1]
+    }
+
+    static func snapshot(drifting: Bool = false) -> SessionSnapshot {
+        var snap = SessionSnapshot(duration: 3600, zones: zones)
+        snap.phase = .hold
+        snap.mode = .heartRate
+        snap.targetHR = 133
+        snap.inZoneSeconds = 2100
+        snap.totalKcal = 441
+        snap.activeKcal = 372
+        snap.fatGrams = 21
+        snap.carbGrams = 61
+        snap.workKJ = 390
+        snap.ratePerHour = 716
+        snap.hourPace = 702
+        snap.finishKcal = 695
+        snap.finishBand = 40
+        snap.cadence = 88
+        snap.wattsPerBeat = 1.32
+        snap.driftPercent = 2.1
+        snap.zone2Power = 174
+        if drifting {
+            snap.elapsed = 43 * 60 + 5
+            snap.heartRate = 141
+            snap.zoneState = .above
+            snap.bpmOutOfZone = 3
+            snap.secondsOutOfZone = 40
+            snap.targetWatts = 168
+            snap.lastChange = -6
+            snap.power = 168
+            snap.power3s = 168
+        } else {
+            snap.elapsed = 38 * 60 + 12
+            snap.heartRate = 133
+            snap.zoneState = .inZone
+            snap.targetWatts = 176
+            snap.lastChange = 2
+            snap.power = 176
+            snap.power3s = 176
+        }
+        return snap
+    }
+
+    /// Total kcal at the end of each minute so far.
+    static let burnHistory: [Double] = (0...38).map { minute in
+        let m = Double(minute)
+        return m < 9 ? m * 8.5 : 76.5 + (m - 9) * 12.6
+    }
+
+    static let summary = SessionSummary(
+        startDate: Date(timeIntervalSinceNow: -3600), elapsed: 3600,
+        plan: SessionPlan(durationSeconds: 3600), totalKcal: 712, activeKcal: 618, band: 36,
+        fatGrams: 32, carbGrams: 105, workKJ: 627, wahooKcal: 627, appleKcal: 570,
+        inZoneSeconds: 2980, driftPercent: 3.1, zone2Power: 174, averageHoldHR: 133, recoveryBpm: 24,
+        zoneMethod: .heartRateReserve, heartRateEstimatedSeconds: 0, talkTests: [true, true, false]
+    )
+
+    /// Twelve sessions of Zone 2 power, rising slowly.
+    static let trend: [Double] = [158, 160, 159, 163, 162, 165, 166, 168, 167, 170, 172, 174]
+}
