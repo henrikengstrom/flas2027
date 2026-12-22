@@ -97,10 +97,16 @@ public struct ZoneSession: Sendable {
             holdPower = nil
             if phase == .hold { startController(slope: todaysSlope ?? learned.lastSlope ?? 0.33) }
         case .power(let watts):
+            controller = nil
+            guard phase == .hold else {
+                // Before the hold, the hold starts from the rider's watts or the prefill,
+                // not from whichever warm-up step is running now.
+                mode = .power(watts.map(clamp))
+                return
+            }
             let w = clamp(watts ?? target)
             mode = .power(w)
-            if phase == .hold { holdPower = HoldPower(watts: w) }
-            controller = nil
+            holdPower = HoldPower(watts: w)
         }
     }
 
@@ -279,7 +285,7 @@ public struct ZoneSession: Sendable {
         return SessionSummary(
             startDate: startDate, elapsed: t, plan: plan,
             totalKcal: ledger.totalKcal, activeKcal: ledger.activeKcal,
-            band: ledger.totalKcal * model.modelBandFraction,
+            band: model.band(totalKcal: ledger.totalKcal, estimatedKcal: ledger.estimatedKcal),
             fatGrams: ledger.fatGrams, carbGrams: ledger.carbGrams,
             workKJ: ledger.workKJ, wahooKcal: ledger.wahooKcal,
             inZoneSeconds: inZoneSeconds,
@@ -329,6 +335,7 @@ public struct ZoneSession: Sendable {
     }
 
     private mutating func enter(_ newPhase: Phase, from previous: Phase?, t: Double, heartRate: Double?) {
+        rampTo = nil
         switch newPhase {
         case .hold:
             todaysSlope = WarmUpAnalysis.slope(stepEnds: stepEnds)
@@ -377,11 +384,17 @@ public struct ZoneSession: Sendable {
             controller?.reset()
         case .fallBackToHoldPower:
             if !mode.isPower {
-                mode = .power(target)
-                if phase == .hold { holdPower = HoldPower(watts: clamp(target)) }
+                if phase == .hold {
+                    mode = .power(target)
+                    holdPower = HoldPower(watts: clamp(target))
+                } else {
+                    mode = .power(nil)    // the hold will start from the prefill
+                }
                 controller = nil
             }
         case .rampBack(let to):
+            // Warm-up and cool-down recompute their target every second; only the hold ramps.
+            guard phase == .hold else { rampTo = nil; return }
             rampTo = to
             rampPerSecond = min(max(abs(to - target) / 30, 0.5), config.maxStepWatts)
         }

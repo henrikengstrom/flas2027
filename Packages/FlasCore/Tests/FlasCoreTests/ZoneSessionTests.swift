@@ -99,12 +99,43 @@ final class ZoneSessionTests: XCTestCase {
         XCTAssertTrue(snaps.flatMap(\.events).contains(.guardRaised(.lostHeartRate)))
         XCTAssertEqual(snaps[400].targetWatts, 145)                  // warm-up still runs its steps
         if case .power(let watts) = snaps[1000].mode {
-            XCTAssertNotNil(watts)
+            // The hold starts from the prefill (here the final warm-up step), not
+            // from whatever warm-up step was running when heart rate was given up on.
+            XCTAssertEqual(watts, 145)
+            XCTAssertEqual(snaps[600].targetWatts, 145)
+            XCTAssertEqual(Double(snaps[1000].targetWatts), watts ?? 0, accuracy: 5)
         } else {
             XCTFail("expected hold-power after losing heart rate, got \(snaps[1000].mode)")
         }
         XCTAssertGreaterThan(summary.workKJ, 300)
         XCTAssertEqual(summary.heartRateEstimatedSeconds, 0)        // power was there throughout
+    }
+
+    func testCadenceDipAtStartDoesNotDragTheHold() {
+        // Tapping Start and clipping in: no pedalling for the first 15 s.
+        let (snaps, _, _) = ride(script: [.cadence(from: 0, to: 15, rpm: 0)])
+        let (baseline, _, _) = ride()
+        let hold = snaps.filter { $0.phase == .hold }
+        let watts = hold.map(\.targetWatts)
+        for i in 1..<watts.count {
+            XCTAssertLessThanOrEqual(abs(watts[i] - watts[i - 1]), 3, "step at hold second \(i)")
+        }
+        XCTAssertEqual(snaps[600].targetWatts, baseline[600].targetWatts, accuracy: 6)
+    }
+
+    func testCalorieBandWidensWithHeartRateEstimates() {
+        let (_, plain, _) = ride()
+        let (_, dropout, _) = ride(script: [.trainerMissing(from: 1500, to: 2100)])
+        XCTAssertGreaterThan(dropout.band / dropout.totalKcal, plain.band / plain.totalKcal + 0.01)
+    }
+
+    func testCalorieBandWidensForDefaultedBodyFat() {
+        var profile = RiderProfile.example
+        profile.bodyFatPercent = nil
+        var sim = SimulatedRide(plan: hour, profile: profile, heart: HeartModel(seed: 1), script: [], learned: .init())
+        let guessed = sim.run().summary
+        let (_, measured, _) = ride()
+        XCTAssertGreaterThan(guessed.band / guessed.totalKcal, measured.band / measured.totalKcal + 0.01)
     }
 
     func testTrainerDropoutKeepsSessionAndResends() {

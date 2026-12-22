@@ -43,8 +43,18 @@ public struct EnergyModel: Sendable {
         return max(kJ / 4.184, restingKcalPerMinute())
     }
 
-    /// Fixed model part of the uncertainty band, as a fraction of the total.
+    /// Model part of the uncertainty band for power-based energy, as a fraction:
+    /// 7 % (3 % with a lab efficiency), plus 2 points when body fat is a default.
     public var modelBandFraction: Double {
-        profile.labEfficiency != nil ? 0.03 : 0.07
+        (profile.labEfficiency != nil ? 0.03 : 0.07) + (profile.bodyFatPercent == nil ? 0.02 : 0)
+    }
+
+    /// Heart-rate energy (Keytel) is good to about ±20 %.
+    public static let heartRateBandFraction = 0.20
+
+    /// Band in kcal: power-based energy at the model fraction, estimated energy at ±20 %.
+    public func band(totalKcal: Double, estimatedKcal: Double) -> Double {
+        let estimated = min(max(estimatedKcal, 0), totalKcal)
+        return (totalKcal - estimated) * modelBandFraction + estimated * Self.heartRateBandFraction
     }
 }

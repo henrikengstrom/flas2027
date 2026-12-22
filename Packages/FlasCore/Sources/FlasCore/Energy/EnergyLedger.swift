@@ -8,6 +8,8 @@ public struct EnergyLedger: Sendable, Equatable {
     public private(set) var carbGrams: Double = 0
     /// Seconds whose energy came from heart rate (no power: coasting, dropped link).
     public private(set) var heartRateEstimatedSeconds: Int = 0
+    /// Energy booked from heart rate or resting burn rather than measured power.
+    public private(set) var estimatedKcal: Double = 0
     /// The energy rate of the last added second, kcal per minute.
     public private(set) var lastRate: Double = 0
 
@@ -32,6 +34,7 @@ public struct EnergyLedger: Sendable, Equatable {
             rate = resting
         }
         let kcal = rate * seconds / 60
+        if !(power.map { $0 > 0 } ?? false) { estimatedKcal += kcal }
         lastRate = rate
         totalKcal += kcal
         activeKcal += max(rate - resting, 0) * seconds / 60
