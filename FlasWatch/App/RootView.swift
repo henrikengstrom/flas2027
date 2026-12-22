@@ -54,7 +54,7 @@ struct DemoRouter: View {
         case "drifting": ZoneScreen(snapshot: Demo.snapshot(drifting: true))
         case "overview": OverviewScreen(snapshot: Demo.snapshot())
         case "burn": BurnScreen(snapshot: Demo.snapshot(), history: Demo.burnHistory)
-        case "engine": EngineScreen(snapshot: Demo.snapshot())
+        case "engine": EngineScreen(snapshot: Demo.snapshot(), previousZone2Power: 172)
         case "control": ControlScreen(engine: model.engine, snapshot: Demo.snapshot())
         case "aod": AlwaysOnView(snapshot: Demo.snapshot())
         case "summary": SummaryView(summary: Demo.summary) {}

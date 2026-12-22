@@ -75,9 +75,11 @@ struct Label2: View {
     let text: String
     var color: Color = FlasColor.dim
     var size: CGFloat = 10
+    /// Labels are capitals; pass false to keep units such as "g" as written.
+    var uppercase = true
 
     var body: some View {
-        Text(text.uppercased())
+        Text(uppercase ? text.uppercased() : text)
             .font(FlasFont.label(size))
             .tracking(size * 0.08)
             .foregroundStyle(color)

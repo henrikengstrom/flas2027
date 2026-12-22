@@ -18,7 +18,7 @@ struct SessionView: View {
                 TabView(selection: $page) {
                     NavigationStack { ControlScreen(engine: engine, snapshot: snapshot) }.tag(0)
                     NavigationStack {
-                        MetricPages(snapshot: snapshot, history: engine.burnHistory, liveSince: engine.snapshotDate, autoCycle: autoCycle)
+                        MetricPages(snapshot: snapshot, history: engine.burnHistory, previousZone2Power: engine.previousZone2Power, liveSince: engine.snapshotDate, autoCycle: autoCycle)
                     }
                     .tag(1)
                 }
@@ -39,6 +39,7 @@ struct SessionView: View {
 struct MetricPages: View {
     let snapshot: SessionSnapshot
     let history: [Double]
+    var previousZone2Power: Double?
     var liveSince: Date?
     var autoCycle = false
     @State private var page = 0
@@ -48,7 +49,7 @@ struct MetricPages: View {
             ZoneScreen(snapshot: snapshot).tag(0)
             OverviewScreen(snapshot: snapshot, liveSince: liveSince).tag(1)
             BurnScreen(snapshot: snapshot, history: history).tag(2)
-            EngineScreen(snapshot: snapshot).tag(3)
+            EngineScreen(snapshot: snapshot, previousZone2Power: previousZone2Power).tag(3)
         }
         .tabViewStyle(.verticalPage)
         .task(id: autoCycle) {

@@ -22,6 +22,8 @@ final class SessionEngine: NSObject {
     private(set) var burnHistory: [Double] = []
     /// When the current snapshot arrived, so the elapsed clock can run between ticks.
     private(set) var snapshotDate: Date?
+    /// Zone 2 power of the last ride that had one, for the Engine screen.
+    private(set) var previousZone2Power: Double?
 
     @ObservationIgnored let trainer: any TrainerLink
     @ObservationIgnored private let profiles: ProfileStore
@@ -63,6 +65,7 @@ final class SessionEngine: NSObject {
             profiles.profile = profile
         }
         let startDate = Date.now
+        previousZone2Power = lastZone2Power()
         session = ZoneSession(plan: plan, profile: profile, learned: profiles.learned,
                               trainerRange: trainer.powerRange, startDate: startDate)
         calorieMode = profiles.settings.calorieMode
@@ -115,6 +118,13 @@ final class SessionEngine: NSObject {
         try? context.save()
         profiles.learned = session.updatedLearnedValues()
         summary = finished
+    }
+
+    private func lastZone2Power() -> Double? {
+        var descriptor = FetchDescriptor<SessionRecord>(sortBy: [SortDescriptor(\.startDate, order: .reverse)])
+        descriptor.fetchLimit = 20
+        let records = (try? container.mainContext.fetch(descriptor)) ?? []
+        return records.lazy.compactMap { $0.summary?.zone2Power }.first
     }
 
     /// Throws away the finished summary once the rider has seen it.

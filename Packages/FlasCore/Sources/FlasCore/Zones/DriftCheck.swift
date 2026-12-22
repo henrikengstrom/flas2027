@@ -3,6 +3,10 @@
 public enum DriftCheck {
     /// Cumulative limit on the learned ceiling adjustment, in bpm.
     public static let adjustmentLimit = 8
+    /// Decoupling under this means the ceiling was safe.
+    public static let goodBelow = 3.5
+    /// Decoupling over this means the ceiling was too high.
+    public static let tooHighAbove = 5.0
     /// Fewer seconds than this give no verdict.
     public static let minimumSamples = 600
 
@@ -23,8 +27,8 @@ public enum DriftCheck {
 
     /// Under 3.5 % the ceiling was safe (+2); over 5 % it was too high (−2).
     public static func ceilingNudge(decoupling: Double) -> Int {
-        if decoupling < 3.5 { return 2 }
-        if decoupling > 5 { return -2 }
+        if decoupling < goodBelow { return 2 }
+        if decoupling > tooHighAbove { return -2 }
         return 0
     }
 
