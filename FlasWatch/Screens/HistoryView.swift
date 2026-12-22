@@ -17,19 +17,21 @@ struct HistoryView: View {
                 TrendChart(values: trend)
                     .listRowBackground(Color.clear)
             }
-            if summaries.isEmpty && demoTrend == nil {
-                Text("Your rides show up here.")
-                    .font(FlasFont.body(13))
-                    .foregroundStyle(FlasColor.dim)
-            }
             ForEach(summaries, id: \.id) { item in
                 NavigationLink {
-                    SummaryView(summary: item.summary) {}
+                    SummaryView(summary: item.summary)
                 } label: {
                     HistoryRow(summary: item.summary)
                 }
+                .flasRow()
             }
             .onDelete(perform: delete)
+        }
+        .overlay {
+            if summaries.isEmpty {
+                ContentUnavailableView("No rides yet", systemImage: "bicycle",
+                                       description: Text("Your rides and Zone 2 power show up here."))
+            }
         }
         .navigationTitle("History")
     }
@@ -80,7 +82,10 @@ struct TrendChart: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline) {
-                Label2(text: "Z2 POWER")
+                VStack(alignment: .leading, spacing: 0) {
+                    Label2(text: "Z2 POWER")
+                    Label2(text: values.count > 1 ? "LAST \(values.count) RIDES" : "FIRST RIDE", size: 11)
+                }
                 Spacer()
                 if let last = values.last {
                     Number(text: "\(Format.whole(last)) W", size: 16)

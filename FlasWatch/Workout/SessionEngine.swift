@@ -302,7 +302,7 @@ final class SessionEngine: NSObject {
 
     private func startWorkout(at date: Date) async {
         guard HKHealthStore.isHealthDataAvailable() else { return }
-        if !simulated { try? await health.requestAuthorization() }
+        try? await health.requestAuthorization()
         guard isRunning else { return }
         let configuration = HKWorkoutConfiguration()
         configuration.activityType = .cycling
@@ -329,8 +329,17 @@ final class SessionEngine: NSObject {
             }
         } catch {
             log.error("workout failed: \(error.localizedDescription)")
-            errorMessage = "Workout could not start: \(error.localizedDescription)"
+            errorMessage = Self.workoutError(error)
         }
+    }
+
+    /// Words a rider can act on; the ride itself carries on either way.
+    static func workoutError(_ error: Error) -> String {
+        if let error = error as? HKError,
+           error.code == .errorAuthorizationDenied || error.code == .errorAuthorizationNotDetermined {
+            return "Health access is off, so this ride won't reach Health or your rings. Allow Flås in the iPhone Health app: profile → Apps."
+        }
+        return "Health workout didn't start (\(error.localizedDescription)). The ride still counts in Flås."
     }
 
     /// Ends the workout and returns Apple's own total (active + basal) in shadow mode.

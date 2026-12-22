@@ -8,11 +8,11 @@ enum FieldSource: Equatable {
 
     var label: String {
         switch self {
-        case .health: "HEALTH"
-        case .health30Day: "30 D"
-        case .healthYear: "SEEN"
-        case .entered: "SET"
-        case .missing: "NEEDED"
+        case .health: "From Health"
+        case .health30Day: "Health, 30-day average"
+        case .healthYear: "Highest in Health this year"
+        case .entered: "Entered"
+        case .missing: "Needed"
         }
     }
 }

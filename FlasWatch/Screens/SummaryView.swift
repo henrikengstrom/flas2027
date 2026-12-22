@@ -5,11 +5,15 @@ import FlasCore
 /// that say how the ride went, and how the other counters saw it.
 struct SummaryView: View {
     let summary: SessionSummary
-    let done: () -> Void
+    /// Closes a ride's own summary. Nil when opened from History, which has its back button.
+    var done: (() -> Void)? = nil
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 6) {
+                if done == nil {
+                    Label2(text: summary.startDate.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute()))
+                }
                 HStack(spacing: 5) {
                     FlasMark().frame(width: 12, height: 12)
                     Text("Zone 2 · \(Format.clock(summary.elapsed))")
@@ -40,14 +44,24 @@ struct SummaryView: View {
                     .multilineTextAlignment(.center)
                     .padding(.top, 4)
                 if summary.heartRateEstimatedSeconds > 0 {
-                    Label2(text: "\(summary.heartRateEstimatedSeconds) S HEART-RATE ESTIMATED", color: FlasColor.amber)
+                    Label2(text: "HR ESTIMATED \(Format.shortClock(Double(summary.heartRateEstimatedSeconds)))", color: FlasColor.amber)
                         .frame(maxWidth: .infinity)
                 }
-                Button("Done", action: done)
-                    .tint(FlasColor.ice)
-                    .padding(.top, 6)
             }
             .padding(.horizontal, 6)
+        }
+        .toolbar {
+            if let done {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(action: done) {
+                        Image(systemName: "checkmark")
+                            .fontWeight(.bold)
+                            .foregroundStyle(FlasColor.ground)
+                    }
+                    .tint(FlasColor.ice)
+                    .accessibilityLabel("Done")
+                }
+            }
         }
     }
 

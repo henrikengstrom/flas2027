@@ -8,6 +8,8 @@ struct SessionView: View {
     let engine: SessionEngine
     let autoCycle: Bool
     @State private var page = 1
+    /// Page dots for the first seconds of a ride, so the rider learns Control is to the left.
+    @State private var showDots = true
     @Environment(\.isLuminanceReduced) private var luminanceReduced
 
     var body: some View {
@@ -22,8 +24,12 @@ struct SessionView: View {
                     }
                     .tag(1)
                 }
-                .tabViewStyle(.page(indexDisplayMode: .never))
+                .tabViewStyle(.page(indexDisplayMode: showDots ? .always : .never))
                 .opacity(luminanceReduced ? 0 : 1)
+                .task {
+                    try? await Task.sleep(for: .seconds(5))
+                    withAnimation { showDots = false }
+                }
                 .sheet(isPresented: Binding(get: { engine.pendingTalkTest != nil }, set: { if !$0 { engine.pendingTalkTest = nil } })) {
                     TalkTestSheet { passed in engine.answerTalkTest(passed: passed) }
                 }
@@ -33,6 +39,7 @@ struct SessionView: View {
                     ErrorBanner(message: message) { engine.errorMessage = nil }
                 }
             }
+            .environment(\.ridePaused, engine.isPaused)
         } else {
             VStack(spacing: 6) {
                 ProgressView()
@@ -70,14 +77,14 @@ struct MetricPages: View {
     }
 }
 
-/// "Could you talk in full sentences?" at the end of each warm-up step.
+/// "Can you talk in full sentences?" at the end of each warm-up step.
 struct TalkTestSheet: View {
     let answer: (Bool) -> Void
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         VStack(spacing: 10) {
-            Text("Could you talk in full sentences?")
+            Text("Can you talk in full sentences?")
                 .font(FlasFont.body(15))
                 .multilineTextAlignment(.center)
             HStack {
@@ -92,7 +99,8 @@ struct TalkTestSheet: View {
     }
 }
 
-/// A problem the rider should know about (red, like a guard). Tap to dismiss.
+/// A problem the rider should know about (red, like a guard). Tap to
+/// dismiss; it goes by itself after 8 s so it never sits on the numbers.
 struct ErrorBanner: View {
     let message: String
     let dismiss: () -> Void
@@ -101,16 +109,29 @@ struct ErrorBanner: View {
         VStack {
             Spacer()
             Button(action: dismiss) {
-                Text(message)
-                    .font(FlasFont.body(12))
-                    .foregroundStyle(FlasColor.white)
-                    .multilineTextAlignment(.leading)
-                    .padding(8)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(FlasColor.red.opacity(0.85), in: RoundedRectangle(cornerRadius: 10))
+                HStack(alignment: .top, spacing: 6) {
+                    Text(message)
+                        .font(FlasFont.body(12))
+                        .foregroundStyle(FlasColor.white)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    Image(systemName: "xmark")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(FlasColor.white.opacity(0.8))
+                        .padding(.top, 2)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 8)
+                .background(FlasColor.red.opacity(0.9), in: RoundedRectangle(cornerRadius: 14))
             }
             .buttonStyle(.plain)
         }
-        .padding(.horizontal, 4)
+        .padding(.horizontal, 12)
+        .padding(.bottom, 4)
+        .task(id: message) {
+            try? await Task.sleep(for: .seconds(8))
+            withAnimation { dismiss() }
+        }
     }
 }

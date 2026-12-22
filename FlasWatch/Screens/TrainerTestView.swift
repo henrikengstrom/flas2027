@@ -6,11 +6,11 @@ import FlasCore
 struct TrainerTestView: View {
     let trainer: any TrainerLink
     @State private var crown: Double = 120
+    @FocusState private var crownFocused: Bool
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
-                Text("TRAINER TEST").flasLabel()
                 Text(trainer.state.label)
                     .font(FlasFont.body(13))
                     .foregroundStyle(trainer.state.isControlling ? FlasColor.ice : FlasColor.dim)
@@ -51,11 +51,17 @@ struct TrainerTestView: View {
             .padding(.horizontal, 4)
         }
         .background(FlasColor.ground)
+        .navigationTitle("Trainer test")
         .focusable()
+        .focused($crownFocused)
+        .focusEffectDisabled()
         .digitalCrownRotation($crown, from: 0, through: 1000, by: 5, sensitivity: .low, isContinuous: false)
         .onChange(of: crown) { _, newValue in
             trainer.setTargetPower(Int(newValue))
         }
-        .onAppear { trainer.start() }
+        .onAppear {
+            crownFocused = true
+            trainer.start()
+        }
     }
 }

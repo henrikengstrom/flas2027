@@ -1,43 +1,30 @@
 import SwiftUI
 import FlasCore
 
-/// Pick a duration, how to hold, where in Zone 2 to sit, and start.
+/// Pick a duration and start. How to hold and where in Zone 2 to sit are
+/// underneath, set to last time's choice.
 struct StartView: View {
     @Bindable var profiles: ProfileStore
     let trainer: any TrainerLink
     let onStart: (SessionPlan) -> Void
 
     @State private var minutes: Double = 60
+    @FocusState private var crownFocused: Bool
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 10) {
+            VStack(spacing: 8) {
                 VStack(spacing: 0) {
                     Number(text: "\(Int(minutes))", size: 48, color: FlasColor.white)
                     Label2(text: "MINUTES · TURN THE CROWN")
                 }
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 4)
+                .padding(.vertical, 2)
                 .focusable()
+                .focused($crownFocused)
+                .focusEffectDisabled()
                 .digitalCrownRotation($minutes, from: 30, through: 180, by: 5, sensitivity: .low, isContinuous: false)
                 .onChange(of: minutes) { _, value in profiles.settings.durationMinutes = Int(value) }
-
-                Picker("Hold", selection: $profiles.settings.holdWatts) {
-                    Text("Hold heart rate").tag(false)
-                    Text("Hold watts").tag(true)
-                }
-                .pickerStyle(.navigationLink)
-
-                Picker("Zone 2", selection: $profiles.settings.position) {
-                    ForEach(ZonePosition.allCases, id: \.self) { position in
-                        Text(position.label).tag(position)
-                    }
-                }
-                .pickerStyle(.navigationLink)
-
-                if let zones = profiles.zones {
-                    Label2(text: "TARGET \(zones.target(position: profiles.settings.position.fraction)) · Z2 \(zones.zone2.lowerBound)–\(zones.zone2.upperBound)")
-                }
 
                 Button {
                     onStart(profiles.plan)
@@ -52,35 +39,141 @@ struct StartView: View {
 
                 TrainerLine(trainer: trainer)
 
-                HStack {
-                    NavigationLink("History") { HistoryView() }
-                    NavigationLink("Settings") { SettingsView(profiles: profiles, trainer: trainer) }
+                OptionRow(label: "HOLD", value: profiles.settings.holdWatts ? "Watts" : "Heart rate") {
+                    OptionList(title: "Hold", options: [(false, "Heart rate"), (true, "Watts")],
+                               selection: $profiles.settings.holdWatts)
                 }
-                .font(FlasFont.body(13))
+
+                OptionRow(label: "ZONE 2", value: positionText(profiles.settings.position)) {
+                    OptionList(title: "Zone 2", options: ZonePosition.allCases.map { ($0, positionText($0)) },
+                               selection: $profiles.settings.position)
+                }
+
+                OptionRow(label: "RIDES", value: "History") { HistoryView() }
             }
         }
         .navigationTitle("Flås")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink {
+                    SettingsView(profiles: profiles, trainer: trainer)
+                } label: {
+                    Image(systemName: "gearshape")
+                        .foregroundStyle(FlasColor.white)
+                }
+                .tint(FlasColor.panel)
+                .accessibilityLabel("Settings")
+            }
+        }
         .onAppear {
             minutes = Double(profiles.settings.durationMinutes)
+            crownFocused = true
             trainer.start()
         }
     }
+
+    /// "High · 138 bpm": where in Zone 2, and the heart rate that means.
+    private func positionText(_ position: ZonePosition) -> String {
+        guard let zones = profiles.zones else { return position.label }
+        return "\(position.label) · \(zones.target(position: position.fraction)) bpm"
+    }
 }
 
-/// "KICKR ● connected · 176 W"
+/// A setting on a dark panel: small label over its value, chevron right.
+/// Text starts at the same edge on every row.
+struct OptionRow<Destination: View>: View {
+    let label: String
+    let value: String
+    @ViewBuilder var destination: Destination
+
+    init(label: String, value: String, @ViewBuilder destination: () -> Destination) {
+        self.label = label
+        self.value = value
+        self.destination = destination()
+    }
+
+    var body: some View {
+        NavigationLink { destination } label: {
+            HStack(spacing: 6) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Label2(text: label)
+                    Text(value)
+                        .font(FlasFont.body(16))
+                        .foregroundStyle(FlasColor.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(FlasColor.dim)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 14).fill(FlasColor.panel))
+            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(FlasColor.line, lineWidth: 1))
+            .contentShape(RoundedRectangle(cornerRadius: 14))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// Pick one: tap a row, it's ticked and you're back.
+struct OptionList<Value: Hashable>: View {
+    let title: String
+    let options: [(value: Value, label: String)]
+    @Binding var selection: Value
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        List {
+            ForEach(options.indices, id: \.self) { index in
+                let option = options[index]
+                Button {
+                    selection = option.value
+                    dismiss()
+                } label: {
+                    HStack {
+                        Text(option.label)
+                            .font(FlasFont.body(16))
+                            .foregroundStyle(FlasColor.white)
+                        Spacer()
+                        if option.value == selection {
+                            Image(systemName: "checkmark").foregroundStyle(FlasColor.ice)
+                        }
+                    }
+                }
+                .flasRow()
+            }
+        }
+        .navigationTitle(title)
+    }
+}
+
+/// "● KICKR BIKE SHIFT connected · 176 W". Ice when Flås has control, amber
+/// while it's still getting there or something is wrong, dim when idle.
 struct TrainerLine: View {
     let trainer: any TrainerLink
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 5) {
             Circle()
-                .fill(trainer.state.isControlling ? FlasColor.ice : FlasColor.red)
-                .frame(width: 6, height: 6)
+                .fill(dotColor)
+                .frame(width: 7, height: 7)
             Text(line)
-                .font(FlasFont.body(11))
+                .font(FlasFont.body(12))
                 .foregroundStyle(FlasColor.dim)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
+        }
+    }
+
+    private var dotColor: Color {
+        switch trainer.state {
+        case .controlling: FlasColor.ice
+        case .idle: FlasColor.dim
+        default: FlasColor.amber
         }
     }
 

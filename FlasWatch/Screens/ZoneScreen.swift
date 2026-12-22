@@ -6,6 +6,7 @@ import FlasCore
 /// edge, the chip and the number, so it reads without focusing on digits.
 struct ZoneScreen: View {
     let snapshot: SessionSnapshot
+    @Environment(\.ridePaused) private var paused
 
     var body: some View {
         VStack(spacing: 0) {
@@ -14,7 +15,18 @@ struct ZoneScreen: View {
                 VStack(spacing: 2) {
                     Number(text: snapshot.heartRate.map(Format.whole) ?? "–", size: 54, color: numberColor)
                         .flasGlow(glows)
-                    Label2(text: subtitle)
+                        .opacity(paused ? 0.5 : 1)
+                    if let guardKind = activeGuard {
+                        // A guard is the moment the words matter: full size, two lines.
+                        Text(guardKind.message)
+                            .font(FlasFont.body(12))
+                            .foregroundStyle(FlasColor.white)
+                            .multilineTextAlignment(.center)
+                            .lineLimit(2)
+                            .frame(maxWidth: 140)
+                    } else {
+                        Label2(text: subtitle)
+                    }
                 }
                 .offset(y: 8)
             }
@@ -46,7 +58,11 @@ struct ZoneScreen: View {
         }
     }
 
-    private var glows: Bool { snapshot.zoneState == .inZone && snapshot.activeGuards.isEmpty }
+    private var glows: Bool { snapshot.zoneState == .inZone && snapshot.activeGuards.isEmpty && !paused }
+
+    private var activeGuard: GuardKind? {
+        snapshot.activeGuards.sorted(by: { $0.rawValue < $1.rawValue }).first
+    }
 
     private var numberColor: Color {
         switch snapshot.zoneState {
@@ -61,12 +77,14 @@ struct ZoneScreen: View {
         return state.color
     }
 
+    /// A routine trim is dim; amber only while easing off above the zone.
     private var changeColor: Color {
-        snapshot.lastChange >= 0 ? (snapshot.zoneState?.color ?? FlasColor.ice) : FlasColor.amber
+        snapshot.zoneState == .above ? FlasColor.amber : FlasColor.dim
     }
 
     private var chip: (text: String, color: Color) {
-        if let guardKind = snapshot.activeGuards.sorted(by: { $0.rawValue < $1.rawValue }).first {
+        if paused { return ("PAUSED", FlasColor.dim) }
+        if let guardKind = activeGuard {
             return (guardKind.title, FlasColor.red)
         }
         switch snapshot.phase {
@@ -84,12 +102,11 @@ struct ZoneScreen: View {
     }
 
     private var subtitle: String {
-        if let guardKind = snapshot.activeGuards.first { return guardKind.message }
         switch snapshot.zoneState {
         case .above? where snapshot.phase == .hold:
-            return "\(snapshot.bpmOutOfZone) OVER ZONE · \(Format.shortClock(snapshot.secondsOutOfZone))"
+            return "\(snapshot.bpmOutOfZone) OVER · \(Format.shortClock(snapshot.secondsOutOfZone))"
         case .below? where snapshot.phase == .hold:
-            return "\(snapshot.bpmOutOfZone) UNDER ZONE · \(Format.shortClock(snapshot.secondsOutOfZone))"
+            return "\(snapshot.bpmOutOfZone) UNDER · \(Format.shortClock(snapshot.secondsOutOfZone))"
         default:
             return "BPM · TARGET \(snapshot.targetHR)"
         }
@@ -99,6 +116,7 @@ struct ZoneScreen: View {
 /// Wrist down: heart rate, the arc and elapsed time, dimmed, no glow.
 struct AlwaysOnView: View {
     let snapshot: SessionSnapshot
+    @Environment(\.ridePaused) private var paused
 
     var body: some View {
         VStack(spacing: 2) {
@@ -108,6 +126,7 @@ struct AlwaysOnView: View {
                     .offset(y: 10)
             }
             Number(text: Format.clock(snapshot.elapsed), size: 22, color: FlasColor.dim)
+            if paused { Label2(text: "PAUSED") }
         }
         .padding(.horizontal, 6)
     }

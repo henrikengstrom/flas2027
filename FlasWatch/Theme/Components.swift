@@ -11,6 +11,11 @@ extension ZoneState {
     }
 }
 
+extension EnvironmentValues {
+    /// The ride is paused: pages say so and dim the hero number.
+    @Entry var ridePaused = false
+}
+
 enum Format {
     /// Minutes without a leading zero: 0:40, 12:30.
     static func shortClock(_ seconds: Double) -> String {
@@ -45,7 +50,7 @@ struct Chip: View {
 
     var body: some View {
         Text(text)
-            .font(FlasFont.label(10))
+            .font(FlasFont.label(11))
             .tracking(0.8)
             .foregroundStyle(color)
             .padding(.horizontal, 7)
@@ -80,7 +85,7 @@ struct Tile<Content: View>: View {
 struct Label2: View {
     let text: String
     var color: Color = FlasColor.dim
-    var size: CGFloat = 10
+    var size: CGFloat = 11
     /// Labels are capitals; pass false to keep units such as "g" as written.
     var uppercase = true
 
@@ -156,7 +161,8 @@ struct GaugeArc: View {
             }
             if let heartRate {
                 let angle = Angle.degrees(needleAngle(heartRate)).radians
-                let inner = CGPoint(x: center.x + 62 * scale * cos(angle), y: center.y + 62 * scale * sin(angle))
+                // Starts outside the hero number's box so the two never touch.
+                let inner = CGPoint(x: center.x + 70 * scale * cos(angle), y: center.y + 70 * scale * sin(angle))
                 let outer = CGPoint(x: center.x + 94 * scale * cos(angle), y: center.y + 94 * scale * sin(angle))
                 var needle = Path()
                 needle.move(to: inner)

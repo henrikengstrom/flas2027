@@ -1,34 +1,43 @@
 import SwiftUI
 import FlasCore
 
-/// The five zones, with the method named so a guess reads differently from a measurement.
+/// The zones as their own page, from Settings.
 struct ZonesView: View {
     let zones: ZoneTable
     let indicative: Bool
-    var title: String? = nil
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 5) {
-                if let title { Label2(text: title, color: FlasColor.white, size: 12) }
-                ForEach([5, 4, 3, 2, 1], id: \.self) { zone in
-                    let range = zones.range(zone: zone)
-                    HStack(spacing: 8) {
-                        Text("Z\(zone)")
-                            .font(FlasFont.label(12))
-                            .foregroundStyle(color(zone))
-                            .frame(width: 24, alignment: .leading)
-                        ZoneStrip(width: range.count, color: color(zone), lit: zone == 2)
-                        Number(text: "\(range.lowerBound)–\(range.upperBound)", size: 15, color: zone == 2 ? FlasColor.ice : FlasColor.white)
-                            .frame(width: 70, alignment: .trailing)
-                    }
+            ZonesTable(zones: zones, indicative: indicative)
+                .padding(.horizontal, 4)
+        }
+        .navigationTitle("Zones")
+    }
+}
+
+/// The five zones, with the method named so a guess reads differently from a measurement.
+struct ZonesTable: View {
+    let zones: ZoneTable
+    let indicative: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            ForEach([5, 4, 3, 2, 1], id: \.self) { zone in
+                let range = zones.range(zone: zone)
+                HStack(spacing: 8) {
+                    Text("Z\(zone)")
+                        .font(FlasFont.label(12))
+                        .foregroundStyle(color(zone))
+                        .frame(width: 24, alignment: .leading)
+                    ZoneStrip(width: range.count, color: color(zone), lit: zone == 2)
+                    Number(text: "\(range.lowerBound)–\(range.upperBound)", size: 15, color: zone == 2 ? FlasColor.ice : FlasColor.white)
+                        .frame(width: 70, alignment: .trailing)
                 }
-                Text(methodLine)
-                    .font(FlasFont.body(11))
-                    .foregroundStyle(FlasColor.dim)
-                    .padding(.top, 4)
             }
-            .padding(.horizontal, 4)
+            Text(methodLine)
+                .font(FlasFont.body(12))
+                .foregroundStyle(FlasColor.dim)
+                .padding(.top, 4)
         }
     }
 

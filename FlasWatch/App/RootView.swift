@@ -20,7 +20,9 @@ struct RootView: View {
                         await model.autoStart()
                     }
             } else if let summary = model.engine.summary {
-                SummaryView(summary: summary) { model.engine.clearSummary() }
+                NavigationStack {
+                    SummaryView(summary: summary) { model.engine.clearSummary() }
+                }
                     .overlay {
                         if let message = model.engine.errorMessage {
                             ErrorBanner(message: message) { model.engine.errorMessage = nil }
@@ -38,6 +40,9 @@ struct RootView: View {
                         Task { await model.engine.start(plan: plan) }
                     }
                 }
+                // Ask for Health here, before the first ride, so the sheet never
+                // covers a ride. A no-op once the rider has answered.
+                .task { try? await model.health.requestAuthorization() }
             }
         }
         .background(FlasColor.ground)

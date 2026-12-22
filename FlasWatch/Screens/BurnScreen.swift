@@ -24,7 +24,7 @@ struct BurnScreen: View {
                 }
                 VStack(alignment: .leading, spacing: 0) {
                     Number(text: Format.whole(snapshot.hourPace), size: 20)
-                    Label2(text: "HOUR PACE")
+                    Label2(text: "KCAL/H AVG")
                 }
             }
             BurnChart(snapshot: snapshot, history: history)
@@ -41,7 +41,7 @@ struct BurnScreen: View {
             }
         }
         .padding(.horizontal, 6)
-        .flasHeader { Chip(text: "BURN", color: FlasColor.white, outline: Color(hex: 0x2A405A)) }
+        .flasHeader { Chip(text: "BURN", color: FlasColor.white, outline: FlasColor.chipLine) }
     }
 }
 

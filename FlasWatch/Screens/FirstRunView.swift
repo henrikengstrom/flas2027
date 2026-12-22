@@ -9,21 +9,24 @@ struct FirstRunView: View {
     var health: HealthProfileReader?
     var editing = false
 
-    @State private var step = 1
+    @State private var showExtras = false
+    @State private var showZones = false
+    @State private var showTrainer = false
     @State private var draft = Draft()
     @State private var loaded = false
     @Environment(\.dismiss) private var dismiss
 
+    // Each step is pushed on the one before, so the system back button walks back.
     var body: some View {
-        Group {
-            switch step {
-            case 1: numbersPage
-            case 2: extrasPage
-            case 3: zonesPage
-            default: trainerPage
+        numbersPage
+            .navigationDestination(isPresented: $showExtras) {
+                extrasPage
+                    .navigationDestination(isPresented: $showZones) {
+                        zonesPage
+                            .navigationDestination(isPresented: $showTrainer) { trainerPage }
+                    }
             }
-        }
-        .task { await load() }
+            .task { await load() }
     }
 
     // MARK: Pages
@@ -31,84 +34,93 @@ struct FirstRunView: View {
     private var numbersPage: some View {
         List {
             header("Your numbers", 1)
-            FieldLink(label: "WEIGHT", field: draft.mass.map { String(format: "%.1f kg", $0) }) {
+            FieldLink(label: "Weight", field: draft.mass.map { String(format: "%.1f kg", $0) }) {
                 NumberEditor(title: "Weight", unit: "kg", value: fieldBinding($draft, \.mass, default: 75), range: 35...200, step: 0.5, decimals: 1)
             }
-            FieldLink(label: "HEIGHT", field: draft.height.map { "\(Int($0)) cm" }) {
+            FieldLink(label: "Height", field: draft.height.map { "\(Int($0)) cm" }) {
                 NumberEditor(title: "Height", unit: "cm", value: fieldBinding($draft, \.height, default: 175), range: 130...215, step: 1)
             }
-            FieldLink(label: "BODY FAT", field: draft.bodyFat.map { "\(Int($0.rounded())) %" }) {
+            FieldLink(label: "Body fat", field: draft.bodyFat.map { "\(Int($0.rounded())) %" }) {
                 BodyFatEditor(draft: $draft)
             }
-            FieldLink(label: "RESTING HR", field: draft.restingHR.map { "\($0)" }) {
-                NumberEditor(title: "Resting heart rate", unit: "bpm", value: fieldBinding($draft, \.restingHR, default: 60), range: 35...100, step: 1)
+            FieldLink(label: "Resting HR", field: draft.restingHR.map { "\($0)" }) {
+                NumberEditor(title: "Resting HR", unit: "bpm", value: fieldBinding($draft, \.restingHR, default: 60), range: 35...100, step: 1)
             }
-            FieldLink(label: "MAX HR", field: draft.maxHR.map { "\($0)" }) {
-                NumberEditor(title: "Max heart rate", unit: "bpm", value: fieldBinding($draft, \.maxHR, default: 180), range: 120...220, step: 1)
+            FieldLink(label: "Max HR", field: draft.maxHR.map { "\($0)" }) {
+                NumberEditor(title: "Max HR", unit: "bpm", value: fieldBinding($draft, \.maxHR, default: 180), range: 120...220, step: 1)
             }
-            nextButton("Looks right", enabled: draft.mass.value != nil && draft.height.value != nil)
+            nextButton("Looks right", enabled: draft.mass.value != nil && draft.height.value != nil) { showExtras = true }
         }
     }
 
     private var extrasPage: some View {
         List {
             header("About you", 2)
-            FieldLink(label: "AGE", field: draft.age.map { "\($0)" }) {
+            FieldLink(label: "Age", field: draft.age.map { "\($0)" }) {
                 NumberEditor(title: "Age", unit: "years", value: fieldBinding($draft, \.age, default: 40), range: 14...95, step: 1)
             }
             Picker("Sex", selection: Binding(get: { draft.sex.value ?? .male }, set: { draft.sex = .init(value: $0, source: .entered) })) {
                 Text("Female").tag(Sex.female)
                 Text("Male").tag(Sex.male)
             }
+            .flasRow()
             Toggle("Medication that changes heart rate", isOn: $draft.medication)
+                .flasRow()
             OptionalNumberLink(label: "LTHR", unit: "bpm", value: $draft.lthr, range: 100...210, fallback: 160)
             OptionalNumberLink(label: "FTP", unit: "W", value: $draft.ftp, range: 80...500, fallback: 220)
-            OptionalNumberLink(label: "LAB EFFICIENCY", unit: "%", value: $draft.labEfficiencyPercent, range: 15...28, fallback: 21)
-            FieldLink(label: "RIDING A WEEK", field: .init(value: String(format: "%.0f h", draft.hours), source: .entered)) {
-                NumberEditor(title: "Hours riding a week", unit: "h", value: $draft.hours, range: 0...25, step: 1)
+            OptionalNumberLink(label: "Lab efficiency", unit: "%", value: $draft.labEfficiencyPercent, range: 15...28, fallback: 21)
+            FieldLink(label: "Riding per week", field: .init(value: String(format: "%.0f h", draft.hours), source: .entered)) {
+                NumberEditor(title: "Riding per week", unit: "hours", value: $draft.hours, range: 0...25, step: 1)
             }
-            nextButton("Looks right", enabled: draft.age.value != nil)
+            nextButton("Looks right", enabled: draft.age.value != nil) { showZones = true }
         }
     }
 
     private var zonesPage: some View {
-        VStack(spacing: 6) {
-            if let profile = draft.profile() {
-                ZonesView(zones: ZoneCalculator.table(for: profile, ceilingAdjustment: profiles.learned.zone2CeilingAdjustment),
-                          indicative: profile.onHRMedication, title: "Your zones 3 / 4")
+        ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+                header("Your zones", 3)
+                if let profile = draft.profile() {
+                    ZonesTable(zones: ZoneCalculator.table(for: profile, ceilingAdjustment: profiles.learned.zone2CeilingAdjustment),
+                               indicative: profile.onHRMedication)
+                }
+                Button("Looks right") { showTrainer = true }
+                    .tint(FlasColor.ice)
             }
-            Button("Looks right") { step = 4 }.tint(FlasColor.ice)
+            .padding(.horizontal, 4)
         }
     }
 
     private var trainerPage: some View {
-        VStack(spacing: 10) {
-            Label2(text: "Your trainer 4 / 4", color: FlasColor.white, size: 12)
-            Text("Close the Wahoo app so Flås can take control of the trainer.")
-                .font(FlasFont.body(13))
-                .foregroundStyle(FlasColor.dim)
-                .multilineTextAlignment(.center)
-            TrainerLine(trainer: trainer)
-            Button(trainer.state.isControlling ? "Done" : "Done for now") { finish() }
-                .tint(FlasColor.ice)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                header("Your trainer", 4)
+                Text("Close the Wahoo app so Flås can take control of the trainer.")
+                    .font(FlasFont.body(13))
+                    .foregroundStyle(FlasColor.dim)
+                TrainerLine(trainer: trainer)
+                Button(trainer.state.isControlling ? "Done" : "Done for now") { finish() }
+                    .tint(FlasColor.ice)
+            }
+            .padding(.horizontal, 4)
         }
-        .padding(.horizontal, 6)
         .onAppear { trainer.start() }
     }
 
     private func header(_ title: String, _ index: Int) -> some View {
-        HStack {
-            Text(title).font(FlasFont.body(14)).foregroundStyle(FlasColor.white)
+        HStack(alignment: .firstTextBaseline) {
+            Text(title).font(FlasFont.body(15)).foregroundStyle(FlasColor.white)
             Spacer()
             Label2(text: "\(index) / 4")
         }
         .listRowBackground(Color.clear)
     }
 
-    private func nextButton(_ title: String, enabled: Bool) -> some View {
-        Button(title) { step += 1 }
+    private func nextButton(_ title: String, enabled: Bool, action: @escaping () -> Void) -> some View {
+        Button(title, action: action)
             .disabled(!enabled)
             .foregroundStyle(enabled ? FlasColor.ice : FlasColor.dim)
+            .flasRow()
     }
 
     // MARK: Data
@@ -233,11 +245,19 @@ struct FieldLink<Destination: View>: View {
     var body: some View {
         NavigationLink { destination } label: {
             HStack {
-                Label2(text: "\(label) · \(field.source.label)", color: field.value == nil ? FlasColor.amber : FlasColor.dim, size: 9)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(label)
+                        .font(FlasFont.body(14))
+                        .foregroundStyle(FlasColor.white)
+                    Text(field.source.label)
+                        .font(FlasFont.body(11))
+                        .foregroundStyle(field.value == nil ? FlasColor.amber : FlasColor.dim)
+                }
                 Spacer()
-                Number(text: field.value ?? "SET", size: 15, color: field.value == nil ? FlasColor.amber : FlasColor.white)
+                Number(text: field.value ?? "Set", size: 15, color: field.value == nil ? FlasColor.amber : FlasColor.white)
             }
         }
+        .flasRow()
     }
 }
 
@@ -258,7 +278,7 @@ struct OptionalNumberLink: View {
     var body: some View {
         NavigationLink {
             VStack {
-                NumberEditor(title: label.capitalized, unit: unit,
+                NumberEditor(title: label, unit: unit,
                              value: Binding(get: { value ?? fallback }, set: { value = $0 }), range: range, step: 1)
                 if value != nil {
                     Button("Clear", role: .destructive) { value = nil }
@@ -266,11 +286,19 @@ struct OptionalNumberLink: View {
             }
         } label: {
             HStack {
-                Label2(text: "\(label) · OPTIONAL", size: 9)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(label)
+                        .font(FlasFont.body(14))
+                        .foregroundStyle(FlasColor.white)
+                    Text("Optional")
+                        .font(FlasFont.body(11))
+                        .foregroundStyle(FlasColor.dim)
+                }
                 Spacer()
                 Number(text: value.map { "\(Int($0))" } ?? "–", size: 15)
             }
         }
+        .flasRow()
     }
 }
 
@@ -283,14 +311,20 @@ struct NumberEditor: View {
     let step: Double
     var decimals = 0
 
+    @FocusState private var crownFocused: Bool
+
     var body: some View {
         VStack(spacing: 4) {
-            Label2(text: title)
             Number(text: String(format: "%.\(decimals)f", value), size: 44, color: FlasColor.white)
             Label2(text: unit + " · TURN THE CROWN")
         }
+        .frame(maxWidth: .infinity)
         .focusable()
+        .focused($crownFocused)
+        .focusEffectDisabled()
         .digitalCrownRotation($value, from: range.lowerBound, through: range.upperBound, by: step, sensitivity: .medium, isContinuous: false)
+        .navigationTitle(title)
+        .onAppear { crownFocused = true }
     }
 }
 
@@ -309,15 +343,20 @@ struct BodyFatEditor: View {
                     set: { draft.bodyFat = .init(value: $0, source: .entered) }
                 ), range: 3...55, step: 1)
             }
+            .flasRow()
             Section("Tape method") {
                 NavigationLink("Neck \(Int(neck)) cm") { NumberEditor(title: "Neck", unit: "cm", value: $neck, range: 25...60, step: 1) }
+                    .flasRow()
                 NavigationLink("Waist \(Int(waist)) cm") { NumberEditor(title: "Waist at navel", unit: "cm", value: $waist, range: 50...160, step: 1) }
+                    .flasRow()
                 if draft.sex.value == .female {
                     NavigationLink("Hip \(Int(hip)) cm") { NumberEditor(title: "Hip", unit: "cm", value: $hip, range: 60...170, step: 1) }
+                        .flasRow()
                 }
                 if let estimate {
                     Button("Use \(Int(estimate.rounded())) %") { draft.bodyFat = .init(value: estimate, source: .entered) }
                         .foregroundStyle(FlasColor.ice)
+                        .flasRow()
                 } else {
                     Text("Those measurements don't give an estimate.").font(FlasFont.body(12)).foregroundStyle(FlasColor.dim)
                 }

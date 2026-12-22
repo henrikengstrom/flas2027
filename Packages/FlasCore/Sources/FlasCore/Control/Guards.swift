@@ -5,7 +5,7 @@ public enum GuardKind: String, Codable, Sendable, CaseIterable {
     public var title: String {
         switch self {
         case .cadenceCollapse: "SPIN UP"
-        case .lostHeartRate: "NO PULSE"
+        case .lostHeartRate: "NO HR"
         case .runawayHeartRate: "HR HIGH"
         case .lostTrainer: "NO TRAINER"
         }

@@ -13,7 +13,7 @@ struct EngineScreen: View {
             HStack(spacing: 6) {
                 Tile {
                     Number(text: snapshot.power3s.map { "\($0)" } ?? "–", size: 24)
-                    Label2(text: "W · 3 S")
+                    Label2(text: "W · 3S POWER")
                 }
                 Tile {
                     Number(text: snapshot.cadence.map(Format.whole) ?? "–", size: 24)
@@ -27,7 +27,7 @@ struct EngineScreen: View {
             }
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline) {
-                    Label2(text: "DRIFT")
+                    Label2(text: "HR DRIFT")
                     Spacer()
                     Number(text: snapshot.driftPercent.map { String(format: "%.1f%%", $0) } ?? "–", size: 18, color: driftColor)
                 }
@@ -35,14 +35,14 @@ struct EngineScreen: View {
                     .frame(height: 8)
             }
             Text(trendLine)
-                .font(FlasFont.label(10))
+                .font(FlasFont.label(11))
                 .tracking(0.6)
                 .foregroundStyle(FlasColor.dim)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
         }
         .padding(.horizontal, 6)
-        .flasHeader { Chip(text: "ENGINE", color: FlasColor.white, outline: Color(hex: 0x2A405A)) }
+        .flasHeader { Chip(text: "ENGINE", color: FlasColor.white, outline: FlasColor.chipLine) }
     }
 
     private var driftColor: Color {
@@ -55,7 +55,7 @@ struct EngineScreen: View {
         var line = "Z2 POWER \(Int(power.rounded())) W"
         if let previousZone2Power {
             let delta = Int((power - previousZone2Power).rounded())
-            line += delta == 0 ? " · SAME AS LAST" : " · \(delta > 0 ? "UP" : "DOWN") \(abs(delta))"
+            line += delta == 0 ? " · SAME AS LAST" : " · \(delta > 0 ? "+" : "−")\(abs(delta)) W VS LAST"
         }
         return line
     }
