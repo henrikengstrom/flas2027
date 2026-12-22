@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleDisplayName</key>
+	<string>Flås</string>
+	<key>CFBundleExecutable</key>
+	<string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIdentifier</key>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>$(PRODUCT_NAME)</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>$(MARKETING_VERSION)</string>
+	<key>CFBundleVersion</key>
+	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>WKApplication</key>
+	<true/>
+	<key>WKWatchOnly</key>
+	<true/>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Flås reads your weight, height, body fat, age, resting and maximum heart rate to set your zones and calculate calories.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Flås saves your rides as workouts, with power, cadence, heart rate and calories.</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Flås connects to your smart trainer to read power and set its resistance.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>workout-processing</string>
+		<string>bluetooth-central</string>
+	</array>
+	<key>UIAppFonts</key>
+	<array>
+		<string>Exo2-Medium.ttf</string>
+		<string>Exo2-SemiBold.ttf</string>
+		<string>Exo2-Bold.ttf</string>
+		<string>Exo2-ExtraBoldItalic.ttf</string>
+	</array>
+</dict>
+</plist>
