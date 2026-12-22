@@ -1,14 +1,19 @@
 import CoreBluetooth
 import Foundation
 import Observation
+import os
 import FlasCore
+
+private let log = Logger(subsystem: "app.flas.watch", category: "trainer")
 
 /// FTMS client for a smart trainer (written for the KICKR BIKE SHIFT).
 ///
 /// Flow: scan for service 0x1826 (or retrieve the remembered peripheral),
 /// connect, discover Indoor Bike Data, Supported Power Range and the Control
 /// Point, subscribe, read the power range, then Request Control and Start.
-/// Once control is granted any remembered target is re-sent.
+/// Once control is granted any remembered target is re-sent. Control-point
+/// commands go out one at a time (`ControlPointQueue`); Machine Status tells
+/// us when the trainer resets or takes control back.
 @MainActor
 @Observable
 final class BluetoothTrainer: NSObject, TrainerLink {
@@ -24,12 +29,15 @@ final class BluetoothTrainer: NSObject, TrainerLink {
     @ObservationIgnored private var wantsConnection = false
     @ObservationIgnored private var releasing = false
     @ObservationIgnored private var hasControl = false
+    @ObservationIgnored private var controlRequested = false
+    @ObservationIgnored private var queue = ControlPointQueue()
 
     private static let rememberedKey = "trainer.id"
     private static let serviceUUID = CBUUID(string: FTMSUUID.service)
     private static let bikeDataUUID = CBUUID(string: FTMSUUID.indoorBikeData)
     private static let rangeUUID = CBUUID(string: FTMSUUID.supportedPowerRange)
     private static let controlUUID = CBUUID(string: FTMSUUID.controlPoint)
+    private static let statusUUID = CBUUID(string: FTMSUUID.machineStatus)
 
     func start() {
         wantsConnection = true
@@ -48,16 +56,19 @@ final class BluetoothTrainer: NSObject, TrainerLink {
             requestControl()
             return
         }
-        write(.setTargetPower(clamped))
+        send(.setTargetPower(clamped))
     }
 
     func releaseControl() {
         wantsConnection = false
         releasing = true
         targetWatts = nil
-        if hasControl {
-            write(.reset)
+        if hasControl, let peripheral, let controlPoint {
+            // Straight past the queue: nothing else matters once the ride is over.
+            queue.reset()
+            peripheral.writeValue(Data(ControlPointCommand.reset.bytes), for: controlPoint, type: .withResponse)
         }
+        hasControl = false
         // Give the reset a moment to go out before dropping the link.
         Task { @MainActor [weak self] in
             try? await Task.sleep(for: .milliseconds(400))
@@ -104,32 +115,74 @@ final class BluetoothTrainer: NSObject, TrainerLink {
     }
 
     private func requestControl() {
-        write(.requestControl)
+        guard !controlRequested, controlPoint != nil, !releasing else { return }
+        controlRequested = true
+        send(.requestControl)
+    }
+
+    private var now: Double { Date.timeIntervalSinceReferenceDate }
+
+    private func send(_ command: ControlPointCommand) {
+        guard controlPoint != nil else { return }
+        if let next = queue.enqueue(command, now: now) { write(next) }
     }
 
     private func write(_ command: ControlPointCommand) {
         guard let peripheral, let controlPoint else { return }
         peripheral.writeValue(Data(command.bytes), for: controlPoint, type: .withResponse)
+        // If the trainer never answers, move on rather than stall every later command.
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(ControlPointQueue.responseTimeout + 0.2))
+            guard let self else { return }
+            self.process(self.queue.timeout(now: self.now))
+        }
     }
 
-    private func handleControlResponse(_ response: ControlPointResponse) {
+    private func process(_ step: ControlPointQueue.Step) {
+        if let completed = step.completed { finished(completed, succeeded: step.succeeded) }
+        if let next = step.next { write(next) }
+    }
+
+    private func finished(_ command: ControlPointCommand, succeeded: Bool) {
         let name = deviceName ?? "Trainer"
-        switch response.requestOpCode {
-        case ControlPointCommand.requestControl.opCode:
-            if response.isSuccess {
+        switch command {
+        case .requestControl:
+            controlRequested = false
+            if succeeded {
                 hasControl = true
                 state = .controlling(name)
-                write(.startOrResume)
-                if let targetWatts { write(.setTargetPower(targetWatts)) }
+                send(.startOrResume)
+                if let targetWatts { send(.setTargetPower(targetWatts)) }
             } else {
+                log.error("control refused")
                 state = .failed("\(name) refused control. Close the Wahoo app.")
             }
-        case ControlPointCommand.setTargetPower(0).opCode:
-            if !response.isSuccess {
-                // Control can be lost silently (the trainer reset). Ask again.
+        case .setTargetPower(let watts):
+            if !succeeded {
+                // Control can be lost silently (the trainer reset). Ask again; the
+                // target is sent again once control is granted.
+                log.error("target \(watts) W not applied; requesting control again")
                 hasControl = false
                 requestControl()
             }
+        case .startOrResume:
+            if !succeeded { log.error("start/resume refused") }
+        case .reset:
+            break
+        }
+    }
+
+    private func handleStatus(_ status: MachineStatus) {
+        switch status {
+        case .controlLost, .reset:
+            log.info("trainer status \(String(describing: status)); requesting control again")
+            hasControl = false
+            if wantsConnection {
+                state = .connected(deviceName ?? "Trainer")
+                requestControl()
+            }
+        case .stoppedOrPaused:
+            if hasControl, wantsConnection { send(.startOrResume) }
         default:
             break
         }
@@ -137,6 +190,8 @@ final class BluetoothTrainer: NSObject, TrainerLink {
 
     private func handleDisconnect() {
         hasControl = false
+        controlRequested = false
+        queue.reset()
         controlPoint = nil
         let name = deviceName ?? "Trainer"
         if wantsConnection, !releasing, let peripheral {
@@ -190,13 +245,13 @@ extension BluetoothTrainer: @preconcurrency CBPeripheralDelegate {
             self.state = .failed("This trainer has no FTMS service.")
             return
         }
-        peripheral.discoverCharacteristics([Self.bikeDataUUID, Self.rangeUUID, Self.controlUUID], for: service)
+        peripheral.discoverCharacteristics([Self.bikeDataUUID, Self.rangeUUID, Self.controlUUID, Self.statusUUID], for: service)
     }
 
     func peripheral(_ peripheral: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error: Error?) {
         for characteristic in service.characteristics ?? [] {
             switch characteristic.uuid {
-            case Self.bikeDataUUID:
+            case Self.bikeDataUUID, Self.statusUUID:
                 peripheral.setNotifyValue(true, for: characteristic)
             case Self.rangeUUID:
                 peripheral.readValue(for: characteristic)
@@ -213,6 +268,12 @@ extension BluetoothTrainer: @preconcurrency CBPeripheralDelegate {
         let isControl = characteristic.uuid == Self.controlUUID
         // Indications on the control point are on: we can ask for control.
         if isControl, error == nil { self.requestControl() }
+    }
+
+    func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic, error: Error?) {
+        guard characteristic.uuid == Self.controlUUID, let error else { return }
+        log.error("control point write failed: \(error.localizedDescription)")
+        self.process(self.queue.writeFailed())
     }
 
     func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
@@ -232,7 +293,9 @@ extension BluetoothTrainer: @preconcurrency CBPeripheralDelegate {
         case Self.rangeUUID:
             self.powerRange = PowerRange.parse(bytes)
         case Self.controlUUID:
-            if let response = ControlPointResponse.parse(bytes) { self.handleControlResponse(response) }
+            if let response = ControlPointResponse.parse(bytes) { self.process(self.queue.handle(response, now: self.now)) }
+        case Self.statusUUID:
+            if let status = MachineStatus.parse(bytes) { self.handleStatus(status) }
         default:
             break
         }
