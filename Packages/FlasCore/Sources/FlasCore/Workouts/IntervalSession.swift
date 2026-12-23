@@ -8,6 +8,9 @@ public enum IntervalTarget: Equatable, Sendable {
 
 public enum IntervalEvent: Equatable, Sendable {
     case stepChanged
+    /// Seconds until a hard step starts: 3, 2, 1. Not before recoveries, or
+    /// into work straight after a surge (the rider is already going).
+    case countdown(Int)
     case dropped(newOffset: Int)
     case readinessReading(bpm: Double)
     case tooEasy
@@ -225,6 +228,7 @@ public struct IntervalSession: Sendable {
             record(input, step: step, events: &events)
             readiness(input, index: i, events: &events)
             failureCheck(input, step: step, events: &events)
+            if let n = countdown(index: i, at: t) { events.append(.countdown(n)) }
         }
 
         var shown = target(for: step)
@@ -237,6 +241,18 @@ public struct IntervalSession: Sendable {
             target: shown, next: i + 1 < steps.count ? steps[i + 1] : nil,
             power: input.power.map { Int($0.rounded()) }, cadence: input.cadence, heartRate: input.heartRate,
             nudge: nudgeValue, offset: offset, events: events)
+    }
+
+    public static let countdownSeconds = 3
+
+    private func countdown(index i: Int, at t: Double) -> Int? {
+        guard i + 1 < steps.count else { return nil }
+        let step = steps[i], next = steps[i + 1]
+        let left = starts[i] + step.seconds - t
+        guard left >= 1, left <= Double(Self.countdownSeconds), left == left.rounded() else { return nil }
+        let hardNow = step.kind.isEffort || step.kind == .sprint
+        let intoHard = next.kind == .surge || next.kind == .sprint || (next.kind == .work && !hardNow)
+        return intoHard ? Int(left) : nil
     }
 
     private mutating func record(_ input: SecondInput, step: WorkoutStep, events: inout [IntervalEvent]) {

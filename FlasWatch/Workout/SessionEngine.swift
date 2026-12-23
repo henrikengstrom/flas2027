@@ -43,6 +43,7 @@ final class SessionEngine: NSObject {
     @ObservationIgnored private var heartSource: HeartRateSource = LiveHeartRate()
     @ObservationIgnored private var tickTask: Task<Void, Never>?
     @ObservationIgnored private var activeSeconds = 0.0
+    @ObservationIgnored private var linkWatch = LinkWatch()
     @ObservationIgnored private var calorieMode: CalorieMode = .shadow
     @ObservationIgnored private var pendingPower: [Double] = []
     @ObservationIgnored private var pendingCadence: [Double] = []
@@ -89,6 +90,7 @@ final class SessionEngine: NSObject {
                               trainerRange: trainer.powerRange, startDate: startDate)
         calorieMode = profiles.settings.calorieMode
         activeSeconds = 0
+        linkWatch = LinkWatch()
         burnHistory = [0]
         pendingPower = []
         pendingCadence = []
@@ -259,6 +261,11 @@ final class SessionEngine: NSObject {
             trainer.setTargetPower(snap.targetWatts)
         }
         react(to: snap.events, phase: snap.phase)
+        if let link = linkWatch.update(connected: controlling) {
+            // Long buzz when the trainer is gone, a happy one when it's back.
+            log.info("trainer link \(link == .lost ? "lost" : "back")")
+            WKInterfaceDevice.current().play(link == .lost ? .failure : .success)
+        }
         if let power { pendingPower.append(power) }
         if let cadence { pendingCadence.append(cadence) }
         if Int(activeSeconds) % 60 == 0 {
@@ -288,6 +295,14 @@ final class SessionEngine: NSObject {
             case .talkTestDue(let step):
                 pendingTalkTest = step
                 haptic = haptic ?? .click
+            case .phaseChanged(let next) where haptic != .failure:
+                // Hold starts, cool-down starts, ride done: stronger than a power tap.
+                switch next {
+                case .hold: haptic = .start
+                case .coolDown: haptic = .stop
+                case .finished: haptic = .success
+                case .warmUp: break
+                }
             default:
                 break
             }

@@ -25,6 +25,30 @@ final class IntervalSessionTests: XCTestCase {
         snaps.keys.sorted().flatMap { t in snaps[t]!.events.map { (t, $0) } }
     }
 
+    // MARK: Countdown
+
+    private func countdowns(_ snaps: [Int: IntervalSnapshot]) -> [(Int, Int)] {
+        events(snaps).compactMap { t, e in if case .countdown(let n) = e { (t, n) } else { nil } }
+    }
+
+    func testCountdownBeforeEachBoutButNotBeforeRecoveryOrCoolDown() {
+        var s = make()
+        let snaps = ride(&s, 0...2400)
+        let got = countdowns(snaps)
+        XCTAssertEqual(got.filter { $0.0 < 700 }.map(\.0), [597, 598, 599])
+        XCTAssertEqual(got.filter { $0.0 < 700 }.map(\.1), [3, 2, 1])
+        XCTAssertEqual(got.filter { (1000...1030).contains($0.0) }.map(\.0), [1017, 1018, 1019])
+        XCTAssertEqual(got.count, 12)  // four bouts, three taps each
+    }
+
+    func testCountdownIntoSurgesAndSprints() {
+        var surge = make(.fiveByFiveSurge, level: 1)
+        let got = countdowns(ride(&surge, 0...1000)).map(\.0)
+        XCTAssertEqual(got, [897, 898, 899, 987, 988, 989])   // into the first surge and the second; none into work after a surge
+        var sprint = make(.rehit, level: 1)
+        XCTAssertEqual(countdowns(ride(&sprint, 0...190)).map(\.0), [177, 178, 179])
+    }
+
     // MARK: Targets and lead
 
     func testTargetsFollowTheStepsWithATwoSecondLead() {
