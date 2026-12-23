@@ -153,15 +153,18 @@ struct WorkoutCard<Options: View>: View {
             .buttonStyle(.plain)
             .accessibilityLabel(accessibility)
 
+            // A generous target: a near miss opens the options, never starts a ride.
             NavigationLink(destination: options) {
                 Image(systemName: "ellipsis")
                     .font(.system(size: 15, weight: .bold))
                     .foregroundStyle(FlasColor.white)
                     .frame(width: 34, height: 34)
                     .background(Circle().fill(FlasColor.ground.opacity(0.55)))
+                    .padding(10)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .padding(6)
+            .padding(-4)
             .accessibilityLabel("\(title) options")
         }
     }

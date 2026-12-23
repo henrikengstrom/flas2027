@@ -75,7 +75,6 @@ warm-up heart-rate check asks if today is a day to ride lower. Design:
 
 <table>
   <tr>
-    <td><img src="docs/images/workoutlist.png" width="170" alt="Workout list"></td>
     <td><img src="docs/images/workout.png" width="170" alt="4×4 workout"></td>
     <td><img src="docs/images/interval.png" width="170" alt="Riding a bout"></td>
     <td><img src="docs/images/sprint.png" width="170" alt="All-out sprint"></td>
@@ -132,7 +131,7 @@ Launch arguments (edit the scheme, or pass them to `xcrun simctl launch`):
 
 | Argument | Effect |
 |---|---|
-| `-FlasDemoScreen <name>` | Opens one screen with the drawings' sample values: `launch`, `firstrun`, `zones`, `start`, `zone`, `drifting`, `overview`, `burn`, `engine`, `control`, `aod`, `talk`, `summary`, `history`, `weight`, `height`, `ftp`, `zone2`, `position`, `rampintro`, `safety`, `advice`, `rampwarmup`, `ramp`, `rampresult`, `workoutlist`, `workout`, `interval`, `interval3015`, `sprint`, `readiness`, `effort`, `intervalsummary`, `zone2options`, `startend` (the home screen scrolled to the bottom). A demo screen opens as the first page, with no back button; prefix the name with `pushed-` (e.g. `pushed-position`) to open it as if navigated to. Add `-AppleLocale en_US` to see imperial units. |
+| `-FlasDemoScreen <name>` | Opens one screen with the drawings' sample values: `launch`, `firstrun`, `zones`, `start`, `zone`, `drifting`, `overview`, `burn`, `engine`, `control`, `aod`, `talk`, `summary`, `history`, `weight`, `height`, `ftp`, `zone2`, `position`, `rampintro`, `safety`, `advice`, `rampwarmup`, `ramp`, `rampresult`, `workout`, `interval`, `interval3015`, `sprint`, `readiness`, `effort`, `intervalsummary`, `zone2options`, `startend` (the home screen scrolled to the bottom). A demo screen opens as the first page, with no back button; prefix the name with `pushed-` (e.g. `pushed-position`) to open it as if navigated to. Add `-AppleLocale en_US` to see imperial units. |
 | `-FlasAutoStart <minutes>` | Seeds an example rider if there is none and starts a ride without touching the screen. Simulator only. |
 | `-FlasAutoRamp` | Seeds an example rider if there is none and runs a ramp test without touching the screen. Simulator only. |
 | `-FlasAutoWorkout <id>` | Runs an interval workout unattended (`fourByFour`, `fourByEight`, `thirtyFifteen`, `fiveByFiveSurge`, `rehit`), answering the readiness question "as planned" and rating the effort 15. Simulator only. |

@@ -124,7 +124,6 @@ struct DemoRouter: View {
         case "ramp": RampScreen(snapshot: Demo.rampSnapshot(.ramp)) { _ in }
         case "rampwarmup": RampScreen(snapshot: Demo.rampSnapshot(.warmUp)) { _ in }
         case "rampresult": RampResultView(outcome: .measured(Demo.rampResult), profiles: model.profiles) {}
-        case "workoutlist": WorkoutListView(profiles: model.profiles, trainer: model.trainer) { _, _, _ in }
         case "workout": WorkoutDetailView(workout: .fourByFour, profiles: model.profiles, trainer: model.trainer) { _, _, _ in }
         case "interval": IntervalScreen(snapshot: Demo.intervalSnapshot(.fourByFour, at: 1100), workout: .fourByFour, level: 3,
                                         sprintLoad: nil, tooEasy: false, nudge: { _ in }, end: {})

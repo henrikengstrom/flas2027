@@ -98,43 +98,6 @@ extension AnchorSource {
 
 // MARK: - List and workout
 
-struct WorkoutListView: View {
-    @Bindable var profiles: ProfileStore
-    let trainer: any TrainerLink
-    let start: (IntervalWorkout, Int, Bool) -> Void
-
-    var body: some View {
-        List {
-            ForEach(IntervalWorkout.allCases, id: \.self) { workout in
-                NavigationLink {
-                    WorkoutDetailView(workout: workout, profiles: profiles, trainer: trainer, start: start)
-                } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(workout.name)
-                            .font(FlasFont.body(15))
-                            .foregroundStyle(FlasColor.white)
-                        Text(workout.line)
-                            .font(FlasFont.body(12))
-                            .foregroundStyle(FlasColor.dim)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Label2(text: detail(workout))
-                    }
-                    .padding(.vertical, 2)
-                }
-                .flasRow()
-            }
-        }
-        .navigationTitle("Workouts")
-    }
-
-    private func detail(_ workout: IntervalWorkout) -> String {
-        let level = profiles.progress(for: workout)?.level ?? 1
-        let minutes = "\(workout.minutes(level: level)) MIN"
-        guard let last = profiles.lastInterval(workout) else { return minutes }
-        return "\(minutes) · \(last.date.formatted(.relative(presentation: .named)))"
-    }
-}
-
 struct WorkoutDetailView: View {
     let workout: IntervalWorkout
     @Bindable var profiles: ProfileStore
