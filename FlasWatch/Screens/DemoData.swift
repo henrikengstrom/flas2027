@@ -62,6 +62,26 @@ enum Demo {
         return m < 9 ? m * 8.5 : 76.5 + (m - 9) * 12.6
     }
 
+    /// The ramp at 9:40 in, or the warm-up with 3:12 left.
+    static func rampSnapshot(_ phase: RampPhase) -> RampSnapshot {
+        switch phase {
+        case .warmUp:
+            RampSnapshot(elapsed: 108, phase: .warmUp, targetWatts: 150, power: 149, cadence: 86, heartRate: 104,
+                         maxHR: nil, peakWatts: nil, rampSeconds: nil, phaseSecondsLeft: 192,
+                         lowCadenceSeconds: 0, phaseChanged: false)
+        default:
+            RampSnapshot(elapsed: 880, phase: .ramp, targetWatts: 295, power: 294, cadence: 63, heartRate: 171,
+                         maxHR: 171, peakWatts: 295, rampSeconds: 580, phaseSecondsLeft: nil,
+                         lowCadenceSeconds: 2, phaseChanged: false)
+        }
+    }
+
+    static let rampResult = RampResult(
+        date: .now, protocolVersion: RampProtocol.version, startWatts: 150, peakWatts: 302,
+        wattsPerKg: 302.0 / 85, maxHR: 181, massKg: 85, age: 45, sex: .male, rampSeconds: 608,
+        estimate: VO2MaxFormula.estimate(peakWatts: 302, massKg: 85, age: 45, sex: .male)
+    )
+
     static let summary = SessionSummary(
         startDate: Date(timeIntervalSinceNow: -3600), elapsed: 3600,
         plan: SessionPlan(durationSeconds: 3600), totalKcal: 712, activeKcal: 618, band: 36,

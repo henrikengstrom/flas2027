@@ -11,6 +11,7 @@ final class AppModel {
     let trainer: any TrainerLink
     let health: HealthProfileReader
     let engine: SessionEngine
+    let ramp: RampEngine
     let container: ModelContainer
     let simulated: Bool
 
@@ -23,7 +24,13 @@ final class AppModel {
         let options = SimulationOptions(arguments: process.arguments)
         let tick = Duration.seconds(1) / options.speed
         profiles = ProfileStore()
-        trainer = simulated ? SimulatedTrainer(stepInterval: tick) : BluetoothTrainer()
+        if simulated {
+            let simulator = SimulatedTrainer(stepInterval: tick)
+            simulator.capacityWatts = options.capacityWatts
+            trainer = simulator
+        } else {
+            trainer = BluetoothTrainer()
+        }
         health = HealthProfileReader()
         do {
             container = try ModelContainer(for: SessionRecord.self)
@@ -33,14 +40,28 @@ final class AppModel {
         }
         engine = SessionEngine(trainer: trainer, profiles: profiles, container: container, health: health,
                                simulated: simulated, tickInterval: tick)
+        ramp = RampEngine(trainer: trainer, profiles: profiles, health: health, simulated: simulated, tickInterval: tick)
         autoStartMinutes = simulated ? options.autoStartMinutes : nil
+        autoRamp = simulated && options.autoRamp
     }
+
+    /// Set by `-FlasAutoRamp` in the simulator: run a ramp test without touching the screen.
+    let autoRamp: Bool
+
+    /// Busy with a ride or a test: the other can't start.
+    var isBusy: Bool { engine.stage != .idle || ramp.stage != .idle }
 
     /// Set by `-FlasAutoStart <minutes>` in the simulator: ride without touching the screen.
     let autoStartMinutes: Int?
 
     /// Seeds the example rider if there is none and starts a ride.
     func autoStart() async {
+        if autoRamp, !isBusy {
+            if profiles.profile == nil { profiles.profile = .example }
+            profiles.firstRunDone = true
+            ramp.start()
+            return
+        }
         guard let minutes = autoStartMinutes, !engine.isRunning, engine.summary == nil else { return }
         if profiles.profile == nil { profiles.profile = .example }
         profiles.firstRunDone = true
@@ -53,6 +74,9 @@ struct SimulationOptions {
     /// `-FlasSpeed <n>`: n session seconds per wall second (1…60).
     var speed: Double = 1
     var autoStartMinutes: Int?
+    var autoRamp = false
+    /// `-FlasSimCapacity <watts>`: the simulated rider's limit in a ramp test.
+    var capacityWatts: Double = 320
 
     init(arguments: [String]) {
         func value(after flag: String) -> String? {
@@ -61,5 +85,7 @@ struct SimulationOptions {
         }
         if let text = value(after: "-FlasSpeed"), let speed = Double(text) { self.speed = min(max(speed, 1), 60) }
         if let text = value(after: "-FlasAutoStart"), let minutes = Int(text) { autoStartMinutes = minutes }
+        autoRamp = arguments.contains("-FlasAutoRamp")
+        if let text = value(after: "-FlasSimCapacity"), let watts = Double(text) { capacityWatts = watts }
     }
 }

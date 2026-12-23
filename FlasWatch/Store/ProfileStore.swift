@@ -18,11 +18,20 @@ struct AppSettings: Codable, Equatable {
     /// Nil until the rider picks one: follow the watch's region. Optional so
     /// settings saved before units existed still decode.
     var unitChoice: UnitSystem? = nil
+    /// Nil until the rider turns it on: Flås's cycling VO2 max stays out of Health by default.
+    var saveVO2MaxChoice: Bool? = nil
+    /// Answers to the questions asked before the first ramp test or hard session.
+    var safety: SafetyAnswers? = nil
 
     /// Units for body measurements; setting it is the rider's choice from then on.
     var units: UnitSystem {
         get { unitChoice ?? UnitSystem(locale: .current) }
         set { unitChoice = newValue }
+    }
+
+    var saveVO2MaxToHealth: Bool {
+        get { saveVO2MaxChoice ?? false }
+        set { saveVO2MaxChoice = newValue }
     }
 }
 
@@ -35,6 +44,7 @@ final class ProfileStore {
         static let settings = "settings"
         static let learned = "learned"
         static let firstRunDone = "firstRunDone"
+        static let rampResults = "rampResults"
     }
 
     @ObservationIgnored private let defaults: UserDefaults
@@ -51,6 +61,8 @@ final class ProfileStore {
     var settings: AppSettings { didSet { save() } }
     var learned: LearnedValues { didSet { save() } }
     var firstRunDone: Bool { didSet { save() } }
+    /// Every ramp test, oldest first.
+    var rampResults: [RampResult] { didSet { save() } }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -58,6 +70,7 @@ final class ProfileStore {
         settings = Self.decode(AppSettings.self, defaults.data(forKey: Key.settings)) ?? AppSettings()
         learned = Self.decode(LearnedValues.self, defaults.data(forKey: Key.learned)) ?? LearnedValues()
         firstRunDone = defaults.bool(forKey: Key.firstRunDone)
+        rampResults = Self.decode([RampResult].self, defaults.data(forKey: Key.rampResults)) ?? []
     }
 
     /// Zones from the profile plus the learned ceiling adjustment.
@@ -73,12 +86,26 @@ final class ProfileStore {
         )
     }
 
+    /// Where the next ramp starts: the last test's peak, else FTP, else body mass.
+    var rampStartWatts: Int? {
+        guard let profile else { return nil }
+        return RampProtocol.startWatts(lastPeak: rampResults.last?.peakWatts, ftp: profile.ftp,
+                                       massKg: profile.massKg, sex: profile.sex)
+    }
+
+    /// Saves the answers; the medication answer is the profile's too.
+    func saveSafety(_ answers: SafetyAnswers) {
+        settings.safety = answers
+        if profile?.onHRMedication != answers.medication { profile?.onHRMedication = answers.medication }
+    }
+
     func save() {
         let encoder = JSONEncoder()
         defaults.set(profile.flatMap { try? encoder.encode($0) }, forKey: Key.profile)
         defaults.set(try? encoder.encode(settings), forKey: Key.settings)
         defaults.set(try? encoder.encode(learned), forKey: Key.learned)
         defaults.set(firstRunDone, forKey: Key.firstRunDone)
+        defaults.set(try? encoder.encode(rampResults), forKey: Key.rampResults)
     }
 
     private static func decode<T: Decodable>(_ type: T.Type, _ data: Data?) -> T? {

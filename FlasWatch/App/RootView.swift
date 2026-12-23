@@ -19,6 +19,17 @@ struct RootView: View {
                         launched = true
                         await model.autoStart()
                     }
+            } else if let outcome = model.ramp.outcome {
+                NavigationStack {
+                    RampResultView(outcome: outcome, profiles: model.profiles) { model.ramp.closeOutcome() }
+                }
+                .overlay {
+                    if let message = model.ramp.errorMessage {
+                        ErrorBanner(message: message) { model.ramp.errorMessage = nil }
+                    }
+                }
+            } else if model.ramp.stage != .idle {
+                RampView(engine: model.ramp)
             } else if let summary = model.engine.summary {
                 NavigationStack {
                     SummaryView(summary: summary) { model.engine.clearSummary() }
@@ -36,9 +47,9 @@ struct RootView: View {
                 }
             } else {
                 NavigationStack {
-                    StartView(profiles: model.profiles, trainer: model.trainer) { plan in
+                    StartView(profiles: model.profiles, trainer: model.trainer, onStart: { plan in
                         Task { await model.engine.start(plan: plan) }
-                    }
+                    }, startRamp: { model.ramp.start() })
                 }
                 // Ask for Health here, before the first ride, so the sheet never
                 // covers a ride. A no-op once the rider has answered.
@@ -86,6 +97,12 @@ struct DemoRouter: View {
         case "history": HistoryView(demoTrend: Demo.trend)
         case "firstrun": FirstRunView(profiles: model.profiles, trainer: model.trainer, health: nil)
         case "start": StartView(profiles: model.profiles, trainer: model.trainer) { _ in }
+        case "rampintro": RampIntroView(profiles: model.profiles, trainer: model.trainer) {}
+        case "safety": SafetyQuestionsView(initial: nil, medicationDefault: false, buttonTitle: "Continue") { _ in }
+        case "advice": SafetyAdviceView {}
+        case "ramp": RampScreen(snapshot: Demo.rampSnapshot(.ramp)) {}
+        case "rampwarmup": RampScreen(snapshot: Demo.rampSnapshot(.warmUp)) {}
+        case "rampresult": RampResultView(outcome: .measured(Demo.rampResult), profiles: model.profiles) {}
         case "talk": TalkTestSheet { _ in }
         case "weight": DemoMeasure(title: "Weight", measure: .weight, value: 85, range: 35...200, profiles: model.profiles)
         case "ftp": DemoFTP()

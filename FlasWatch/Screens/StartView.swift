@@ -7,7 +7,7 @@ struct StartView: View {
     @Bindable var profiles: ProfileStore
     let trainer: any TrainerLink
     let onStart: (SessionPlan) -> Void
-
+    var startRamp: () -> Void = {}
 
     var body: some View {
         ScrollView {
@@ -53,6 +53,10 @@ struct StartView: View {
                                selection: $profiles.settings.position, footer: ZonePosition.footer)
                 }
 
+                OptionRow(label: "TEST", value: testText) {
+                    RampIntroView(profiles: profiles, trainer: trainer, start: startRamp)
+                }
+
                 OptionRow(label: "RIDES", value: "History") { HistoryView() }
             }
         }
@@ -70,6 +74,12 @@ struct StartView: View {
             }
         }
         .onAppear { trainer.start() }
+    }
+
+    /// "Ramp · VO2 max 49.0" once there's a result.
+    private var testText: String {
+        guard let last = profiles.rampResults.last else { return "Ramp test" }
+        return "Ramp · VO2 max \(RampFormat.vo2(last.estimate.mlPerKgMin))"
     }
 
     private var minutes: Binding<Double> {

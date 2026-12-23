@@ -47,8 +47,10 @@ Launch arguments (edit the scheme, or pass them to `xcrun simctl launch`):
 
 | Argument | Effect |
 |---|---|
-| `-FlasDemoScreen <name>` | Opens one screen with the drawings' sample values: `launch`, `firstrun`, `zones`, `start`, `zone`, `drifting`, `overview`, `burn`, `engine`, `control`, `aod`, `talk`, `summary`, `history`, `weight`, `height`, `ftp`, `zone2`, `position`. A demo screen opens as the first page, with no back button; prefix the name with `pushed-` (e.g. `pushed-position`) to open it as if navigated to. Add `-AppleLocale en_US` to see imperial units. |
+| `-FlasDemoScreen <name>` | Opens one screen with the drawings' sample values: `launch`, `firstrun`, `zones`, `start`, `zone`, `drifting`, `overview`, `burn`, `engine`, `control`, `aod`, `talk`, `summary`, `history`, `weight`, `height`, `ftp`, `zone2`, `position`, `rampintro`, `safety`, `advice`, `rampwarmup`, `ramp`, `rampresult`. A demo screen opens as the first page, with no back button; prefix the name with `pushed-` (e.g. `pushed-position`) to open it as if navigated to. Add `-AppleLocale en_US` to see imperial units. |
 | `-FlasAutoStart <minutes>` | Seeds an example rider if there is none and starts a ride without touching the screen. Simulator only. |
+| `-FlasAutoRamp` | Seeds an example rider if there is none and runs a ramp test without touching the screen. Simulator only. |
+| `-FlasSimCapacity <watts>` | The simulated rider's limit in a ramp test: above it their cadence falls to 50 rpm. Default 320. |
 | `-FlasSpeed <n>` | Runs session time n× faster (1–60). Simulator only. |
 | `-FlasSimulatedTrainer` | Uses the simulated trainer on a real watch too. |
 

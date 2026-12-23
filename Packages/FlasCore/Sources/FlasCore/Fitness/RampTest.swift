@@ -54,6 +54,23 @@ public struct RampSnapshot: Equatable, Sendable {
     public var lowCadenceSeconds: Int
     /// Set on the second the phase changed.
     public var phaseChanged: Bool
+
+    public init(elapsed: Double, phase: RampPhase, targetWatts: Int, power: Int?, cadence: Double?,
+                heartRate: Double?, maxHR: Double?, peakWatts: Int?, rampSeconds: Double?,
+                phaseSecondsLeft: Double?, lowCadenceSeconds: Int, phaseChanged: Bool) {
+        self.elapsed = elapsed
+        self.phase = phase
+        self.targetWatts = targetWatts
+        self.power = power
+        self.cadence = cadence
+        self.heartRate = heartRate
+        self.maxHR = maxHR
+        self.peakWatts = peakWatts
+        self.rampSeconds = rampSeconds
+        self.phaseSecondsLeft = phaseSecondsLeft
+        self.lowCadenceSeconds = lowCadenceSeconds
+        self.phaseChanged = phaseChanged
+    }
 }
 
 /// What a finished test leaves behind.
@@ -69,12 +86,28 @@ public struct RampResult: Codable, Equatable, Sendable {
     public var sex: Sex
     public var rampSeconds: Double
     public var estimate: VO2MaxEstimate
+
+    public init(date: Date, protocolVersion: Int, startWatts: Int, peakWatts: Int, wattsPerKg: Double, maxHR: Int?,
+                massKg: Double, age: Int, sex: Sex, rampSeconds: Double, estimate: VO2MaxEstimate) {
+        self.date = date
+        self.protocolVersion = protocolVersion
+        self.startWatts = startWatts
+        self.peakWatts = peakWatts
+        self.wattsPerKg = wattsPerKg
+        self.maxHR = maxHR
+        self.massKg = massKg
+        self.age = age
+        self.sex = sex
+        self.rampSeconds = rampSeconds
+        self.estimate = estimate
+    }
 }
 
 /// A 15 W/min ramp to exhaustion, ticked once a second.
 public struct RampTest: Sendable {
     public let startWatts: Int
-    public let profile: RiderProfile
+    /// The rider as of now: the engine may refresh the weight during the warm-up.
+    public var profile: RiderProfile
     public private(set) var phase: RampPhase = .warmUp
     /// The ramp target at the last second the rider still turned 60 rpm or more.
     public private(set) var peakWatts: Int?

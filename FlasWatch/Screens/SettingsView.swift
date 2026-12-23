@@ -53,6 +53,25 @@ struct SettingsView: View {
                 .flasRow()
             }
 
+            Section {
+                Toggle("Save VO2 max to Health", isOn: $profiles.settings.saveVO2MaxToHealth)
+                    .flasRow()
+                NavigationLink("Health check") {
+                    SafetyQuestionsView(initial: profiles.settings.safety,
+                                        medicationDefault: profiles.profile?.onHRMedication ?? false,
+                                        dismissOnSave: true) { answers in
+                        profiles.saveSafety(answers)
+                    }
+                }
+                .flasRow()
+            } header: {
+                Text("Ramp test")
+            } footer: {
+                Text("Off: your ramp-test VO2 max stays in Flås, apart from Apple's Cardio Fitness.")
+                    .font(FlasFont.body(12))
+                    .foregroundStyle(FlasColor.dim)
+            }
+
             Section("Trainer") {
                 TrainerLine(trainer: trainer)
                     .listRowBackground(Color.clear)

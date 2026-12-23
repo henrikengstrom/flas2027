@@ -16,6 +16,8 @@ final class SimulatedTrainer: TrainerLink {
 
     /// Set by tests or demos to simulate the rider stopping pedalling.
     var cadenceOverride: Double?
+    /// The simulated rider's limit: above this target their cadence falls to 50 rpm.
+    var capacityWatts: Double?
 
     @ObservationIgnored private var loop: Task<Void, Never>?
     @ObservationIgnored private var power: Double = 0
@@ -61,7 +63,8 @@ final class SimulatedTrainer: TrainerLink {
 
     private func step() {
         tick += 1
-        let cadence = cadenceOverride ?? (88 + 2 * sin(Double(tick) / 17))
+        let tooHard = capacityWatts.map { Double(targetWatts ?? 0) > $0 } ?? false
+        let cadence = cadenceOverride ?? (tooHard ? 50 : 88 + 2 * sin(Double(tick) / 17))
         let target = cadence < 30 ? 0 : Double(targetWatts ?? 0)
         power += (target - power) / 3
         reading = TrainerReading(power: Int(power.rounded()), cadence: cadence, at: .now)

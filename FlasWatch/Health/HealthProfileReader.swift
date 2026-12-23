@@ -62,6 +62,7 @@ final class HealthProfileReader {
         HKQuantityType(.activeEnergyBurned),
         HKQuantityType(.basalEnergyBurned),
         HKObjectType.workoutType(),
+        HKQuantityType(.vo2Max),
     ]
 
     static let shareTypes: Set<HKSampleType> = [
@@ -71,6 +72,7 @@ final class HealthProfileReader {
         HKQuantityType(.cyclingPower),
         HKQuantityType(.cyclingCadence),
         HKQuantityType(.heartRate),
+        HKQuantityType(.vo2Max),
     ]
 
     var isAvailable: Bool { HKHealthStore.isHealthDataAvailable() }
@@ -78,6 +80,25 @@ final class HealthProfileReader {
     func requestAuthorization() async throws {
         guard isAvailable else { return }
         try await store.requestAuthorization(toShare: Self.shareTypes, read: Self.readTypes)
+    }
+
+    /// A ramp test's VO2 max, tagged as measured to the rider's limit, with
+    /// how Flås got it. Only when the rider has turned the setting on.
+    func saveVO2Max(_ result: RampResult) async throws {
+        guard isAvailable else { return }
+        let unit = HKUnit.literUnit(with: .milli).unitDivided(by: HKUnit.gramUnit(with: .kilo).unitMultiplied(by: .minute()))
+        let sample = HKQuantitySample(
+            type: HKQuantityType(.vo2Max),
+            quantity: HKQuantity(unit: unit, doubleValue: result.estimate.mlPerKgMin),
+            start: result.date, end: result.date,
+            metadata: [
+                HKMetadataKeyVO2MaxTestType: HKVO2MaxTestType.maxExercise.rawValue,
+                "FlasFormula": result.estimate.formula,
+                "FlasRampProtocol": result.protocolVersion,
+                "FlasPeakWatts": result.peakWatts,
+            ]
+        )
+        try await store.save(sample)
     }
 
     func readDraft() async -> ProfileDraft {
