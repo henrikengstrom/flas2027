@@ -1,9 +1,79 @@
-# Flås 2027
+<p align="center">
+  <img src="docs/images/icon.png" width="128" alt="Flås icon">
+</p>
 
-An Apple Watch app that holds you in Zone 2 on a Wahoo KICKR BIKE SHIFT. It
-reads heart rate on the watch and steers the trainer's ERG target over
-Bluetooth (FTMS). Calories come from measured power first, with heart rate as
-the correcting signal. What it does and why: `docs/prd/001-watch-app.md`.
+<h1 align="center">Flås 2027</h1>
+
+<p align="center">
+  Zone 2, a ramp test and VO2 max intervals on a smart trainer, all from the Apple Watch.
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/watchOS-27-000000?logo=apple&logoColor=white" alt="watchOS 27">
+  <img src="https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white" alt="Swift 6">
+  <img src="https://img.shields.io/badge/Bluetooth-FTMS-0082FC?logo=bluetooth&logoColor=white" alt="Bluetooth FTMS">
+  <img src="https://img.shields.io/badge/HealthKit-workouts-FF2D55?logo=apple&logoColor=white" alt="HealthKit">
+</p>
+
+An Apple Watch app for a Wahoo KICKR BIKE SHIFT. It reads heart rate on the
+watch and steers the trainer's ERG target over Bluetooth (FTMS). Calories come
+from measured power first, with heart rate as the correcting signal. No iPhone
+app needed.
+
+## Zone 2 rides
+
+Pick the minutes and ride. Flås holds your heart rate in Zone 2 by moving the
+watts, eases off when you drift over, and shows the burn as you go. Why and how:
+`docs/prd/001-watch-app.md`.
+
+<table>
+  <tr>
+    <td><img src="docs/images/start.png" width="170" alt="Start"></td>
+    <td><img src="docs/images/zone.png" width="170" alt="Holding Zone 2"></td>
+    <td><img src="docs/images/drifting.png" width="170" alt="Easing off after drifting over"></td>
+    <td><img src="docs/images/burn.png" width="170" alt="Burn and finish forecast"></td>
+    <td><img src="docs/images/summary.png" width="170" alt="Ride summary"></td>
+    <td><img src="docs/images/history.png" width="170" alt="History"></td>
+  </tr>
+</table>
+
+## Ramp test
+
+Five easy minutes, then 15 W more every minute until you can't hold 60 rpm.
+The peak gives an estimate of cycling VO2 max and anchors every interval
+target. A safety check runs first. Research: `reports/`, design:
+`docs/prd/002-vo2max.md`.
+
+<table>
+  <tr>
+    <td><img src="docs/images/rampintro.png" width="170" alt="Ramp test intro"></td>
+    <td><img src="docs/images/ramp.png" width="170" alt="Ramp in progress"></td>
+    <td><img src="docs/images/rampresult.png" width="170" alt="Ramp result"></td>
+  </tr>
+</table>
+
+## Interval workouts
+
+Five VO2 max workouts with the strongest evidence: 4×4, 4×8, 30/15, 5×5 with
+surges, and REHIT sprints. Each keeps its own progress. During the ride the
+Crown nudges the watts, and Flås lowers them if your cadence collapses. A
+warm-up heart-rate check asks if today is a day to ride lower. Design:
+`docs/prd/003-interval-workouts.md`.
+
+<table>
+  <tr>
+    <td><img src="docs/images/workoutlist.png" width="170" alt="Workout list"></td>
+    <td><img src="docs/images/workout.png" width="170" alt="4×4 workout"></td>
+    <td><img src="docs/images/interval.png" width="170" alt="Riding a bout"></td>
+    <td><img src="docs/images/sprint.png" width="170" alt="All-out sprint"></td>
+  </tr>
+</table>
+<table>
+  <tr>
+    <td><img src="docs/images/readiness.png" width="170" alt="Heart rate high today"></td>
+    <td><img src="docs/images/intervalsummary.png" width="170" alt="Workout summary"></td>
+  </tr>
+</table>
 
 ## Layout
 
@@ -12,7 +82,9 @@ the correcting signal. What it does and why: `docs/prd/001-watch-app.md`.
 | `Packages/FlasCore/` | Swift package, Foundation only: FTMS codec, zones, energy model, controller, guards, forecast, session, simulations. All the logic, all the tests. |
 | `FlasWatch/` | The watchOS app: Bluetooth trainer, HealthKit workout, storage, screens. |
 | `project.yml` | XcodeGen spec. The `.xcodeproj` is generated and git-ignored. |
-| `docs/prd/` | PRD 001, its implementation plan, and screenshots from the simulator (`001-screens/`). |
+| `docs/prd/` | PRDs 001–003 with their implementation plans, and early simulator screenshots (`001-screens/`). |
+| `docs/images/` | The icon and screenshots in this README, taken from the simulator's demo screens. |
+| `reports/`, `research_notes/` | Research behind the ramp test and the interval workouts. |
 | `analysis/index.html` | Product analysis: calorie model, zones, control loop, screens. Open in a browser. |
 | `design/project/` | Source of the design canvas (icon, theme, watch screens). |
 | `icon/`, `theme/` | Icon masters, wordmark, theme tokens. `theme/FlasTheme.swift` is the original; the app's copy is `FlasWatch/Theme/FlasTheme.swift`. |
