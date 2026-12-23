@@ -60,7 +60,7 @@
   - A ramp shorter than 60 s gives no result.
 
 ### Task 3: Safety gate (FlasCore `Fitness/SafetyCheck.swift`)
-- Produces: `struct SafetyAnswers: Codable, Equatable, Sendable { heartCondition, symptoms, medication, cleared, answeredAt }` and `enum SafetyGate { case ask, advise, go }`, via `static func gate(_ answers: SafetyAnswers?) -> SafetyGate`.
+- Produces: `struct SafetyAnswers: Codable, Equatable, Sendable { heartCondition, symptoms, medication, cleared, answeredAt }` and `enum SafetyGate { case ask, advise, go }`, via `SafetyGate.init(_ answers: SafetyAnswers?)`.
 - Tests: nil gives ask. All no gives go. Heart condition or symptoms without cleared gives advise; with cleared gives go. Medication alone gives go.
 
 ### Task 4: `WorkoutRecorder` (app, `Workout/WorkoutRecorder.swift`)
