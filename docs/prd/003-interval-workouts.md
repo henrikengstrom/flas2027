@@ -30,7 +30,7 @@ The evidence is in `reports/VO2 max interval programs.md`, with notes in `resear
 
 - A weekly plan or multi-week programs (feature 5).
 - A workout editor or custom workouts.
-- Heart-rate control of watts during a bout.
+- Heart-rate control of watts during a bout. Heart rate only advises: the readiness check and the "too easy" prompt below. The rider makes the change.
 - Predicting VO2 max gains for the rider.
 - A return-after-illness check. The research describes one (IOC 2022). The easy run-through (below) is the first step towards it, but the full flow is a later feature.
 
@@ -117,6 +117,40 @@ The workouts are versioned (`IntervalCatalog.version = 1`), like the ramp protoc
 
 On REHIT, the easy run-through replaces each sprint with ERG at 65% of P15 for the sprint's length, so no maximal effort happens without the health check. *(My call.)*
 
+### Today's form (rider asked for both)
+
+Both features advise; neither changes watts on its own. Both are off when the profile says the rider is on heart-rate medication, because heart rate then doesn't track effort.
+
+**1. Readiness check in the warm-up.** At a fixed workload, heart rate is a fair day-to-day signal. Buchheit 2014 (*Front Physiol* 5:73, PMC3936188) gives the basis:
+- Its day-to-day noise is about 3% (Table 1).
+- A rise of more than 4% preceded sickness the next day in athletes at altitude, though the paper says this needs confirming.
+- A higher heart rate "doesn't necessarily indicate decreased performance capacity". So Flås asks; it doesn't decide.
+
+The rules:
+- **Measurement:** the average heart rate over the last 60 seconds of the warm-up's 60% step. That step lasts 4–5 minutes, long enough to reach a steady state (Buchheit: 3–4 min).
+  - The reading counts only if heart rate was present for at least 45 of those 60 seconds and cadence stayed at 60 rpm or more.
+- **Which workouts:** 4×4, 4×8, 30/15 and 5×5. REHIT's warm-up is too short and too easy.
+- **Baseline:** the median of the last 5 readings for the same workout, taken at the same warm-up watts (within 5 W). Easy run-throughs don't count. The check stays silent until there are 3 readings.
+  - When the anchor changes, the warm-up watts change, so the baseline starts again.
+- **Flag:** today's reading is at least **5% above baseline**. That's above Buchheit's 4% sickness signal and about 1.5× the noise of comparing one reading with a 3–5-reading median. *(My call on the exact number.)*
+- **What the rider sees:** a haptic, then "Heart rate is high today: 152 vs your usual 143", with three choices:
+  - **Ride 5 lower:** the offset drops 5 points for this session only, so it isn't carried into the next session either. The drop doesn't count as a failed bout.
+  - **Switch to easy:** the rest of the session runs as an easy run-through.
+  - **Ride as planned.**
+
+  If the rider doesn't answer by the end of the warm-up, the workout carries on as planned. The answer is stored with the session.
+- **Lower than usual is not flagged.** Buchheit reads it as fitness improving.
+
+**2. "Too easy" prompt.** For 4×4 and 4×8 only, where a bout is long enough for heart rate to mean something:
+- **When it fires,** at the end of a work bout that isn't the last:
+  - the average heart rate over the bout's last 60 seconds was **under 88% of max HR** (from the report: 4×4 aims for 90–95% by minute 3);
+  - there were no low-cadence seconds in the bout;
+  - the Crown nudge isn't already at +5.
+- **What happens:** a light haptic, and during the recovery the screen shows "Felt easy? Turn the Crown up."
+  - At most twice per session.
+  - Nothing changes unless the rider turns the Crown.
+- **Max HR:** the profile's max HR. Without one there's no prompt.
+
 ### Sprints in resistance mode
 
 ERG can't do an all-out sprint, so a sprint step tells the trainer to hold a resistance instead:
@@ -174,6 +208,8 @@ ERG can't do an all-out sprint, so a sprint step tells the trainer to hold a res
   - starting and ending offset, and the number of drops;
   - per-bout target average, actual average and held flag;
   - per-sprint peak and mean watts, and the sprint resistance;
+  - the warm-up readiness reading (bpm), its baseline, and the rider's answer if the check fired;
+  - how many "too easy" prompts were shown;
   - effort answer (optional), max HR, and seconds at or above 90% of max HR;
   - whether it ended early.
 
