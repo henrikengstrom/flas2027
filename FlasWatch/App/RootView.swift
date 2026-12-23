@@ -64,7 +64,7 @@ struct RootView: View {
                 }
             } else {
                 NavigationStack {
-                    StartView(profiles: model.profiles, trainer: model.trainer, onStart: { plan in
+                    HomeView(profiles: model.profiles, trainer: model.trainer, startZone2: { plan in
                         Task { await model.engine.start(plan: plan) }
                     }, startRamp: { model.ramp.start() }, startWorkout: { workout, level, easy in
                         model.intervals.start(workout, level: level, easy: easy)
@@ -115,14 +115,15 @@ struct DemoRouter: View {
         case "zones": ZonesView(zones: Demo.zones, indicative: false)
         case "history": HistoryView(demoTrend: Demo.trend)
         case "firstrun": FirstRunView(profiles: model.profiles, trainer: model.trainer, health: nil)
-        case "start": StartView(profiles: model.profiles, trainer: model.trainer) { _ in }
+        case "start": HomeView(profiles: model.profiles, trainer: model.trainer) { _ in }
+        case "zone2options": Zone2OptionsView(profiles: model.profiles)
+        case "startend": HomeView(profiles: model.profiles, trainer: model.trainer) { _ in }.defaultScrollAnchor(.bottom)
         case "rampintro": RampIntroView(profiles: model.profiles, trainer: model.trainer) {}
         case "safety": SafetyQuestionsView(initial: nil, medicationDefault: false, buttonTitle: "Continue") { _ in }
         case "advice": SafetyAdviceView {}
         case "ramp": RampScreen(snapshot: Demo.rampSnapshot(.ramp)) { _ in }
         case "rampwarmup": RampScreen(snapshot: Demo.rampSnapshot(.warmUp)) { _ in }
         case "rampresult": RampResultView(outcome: .measured(Demo.rampResult), profiles: model.profiles) {}
-        case "workoutlist": WorkoutListView(profiles: model.profiles, trainer: model.trainer) { _, _, _ in }
         case "workout": WorkoutDetailView(workout: .fourByFour, profiles: model.profiles, trainer: model.trainer) { _, _, _ in }
         case "interval": IntervalScreen(snapshot: Demo.intervalSnapshot(.fourByFour, at: 1100), workout: .fourByFour, level: 3,
                                         sprintLoad: nil, tooEasy: false, nudge: { _ in }, end: {})
