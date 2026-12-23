@@ -68,7 +68,7 @@ Percentages are of P15, and watts are rounded to the nearest 5 W. "Easy" means 4
 
 | # | Workout | Warm-up | Main set | Cool-down | Time |
 |---|---|---|---|---|---|
-| 1 | **4×4 Norwegian** | 10 min: 6 min at 45%, 4 min at 60% | 4 × 4 min at **80%**, 3 min easy between | 5 min at 35% | ~40 min |
+| 1 | **4×4 Norwegian** | 10 min: 5 min at 45%, 5 min at 60% | 4 × 4 min at **80%**, 3 min easy between | 5 min at 35% | ~40 min |
 | 2 | **4×8 Seiler** | 15 min: 10 min at 45%, 5 min at 60% | 4 × 8 min at **73%**, 2 min easy between | 5 min at 35% | ~55 min |
 | 3 | **30/15 Rønnestad** | 15 min: 10 min at 45%, 5 min at 60% | 3 sets of 13 × (30 s at **85%**, 15 s at **42%**), 3 min easy between sets | 5 min at 35% | ~50 min |
 | 4 | **5×5 with surges** | 15 min: 10 min at 45%, 5 min at 60% | 5 × 5 min at **71%**, with 30 s surges at **92%** starting at 0:00, 1:30 and 3:00 of each bout; 2.5 min at 35% between | 5 min at 35% | ~55 min |
@@ -127,7 +127,7 @@ Both features advise; neither changes watts on its own. Both are off when the pr
 - A higher heart rate "doesn't necessarily indicate decreased performance capacity". So Flås asks; it doesn't decide.
 
 The rules:
-- **Measurement:** the average heart rate over the last 60 seconds of the warm-up's 60% step. That step lasts 4–5 minutes, long enough to reach a steady state (Buchheit: 3–4 min).
+- **Measurement:** the average heart rate over the 60 seconds that end 30 seconds before the warm-up's 60% step ends. That step lasts 5 minutes, so the window runs from 3:30 to 4:30, after the 3–4 minutes Buchheit says heart rate needs to settle. Ending 30 seconds early leaves time to ask before the first bout.
   - The reading counts only if heart rate was present for at least 45 of those 60 seconds and cadence stayed at 60 rpm or more.
 - **Which workouts:** 4×4, 4×8, 30/15 and 5×5. REHIT's warm-up is too short and too easy.
 - **Baseline:** the median of the last 5 readings for the same workout, taken at the same warm-up watts (within 5 W). Easy run-throughs don't count. The check stays silent until there are 3 readings.
@@ -138,7 +138,7 @@ The rules:
   - **Switch to easy:** the rest of the session runs as an easy run-through.
   - **Ride as planned.**
 
-  If the rider doesn't answer by the end of the warm-up, the workout carries on as planned. The answer is stored with the session.
+  The question stays on screen until the rider answers or the first bout ends. A choice applies from the moment it's made. With no answer, the workout carries on as planned. The answer is stored with the session.
 - **Lower than usual is not flagged.** Buchheit reads it as fitness improving.
 
 **2. "Too easy" prompt.** For 4×4 and 4×8 only, where a bout is long enough for heart rate to mean something:
