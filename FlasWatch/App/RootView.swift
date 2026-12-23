@@ -130,7 +130,7 @@ struct DemoRouter: View {
                                             level: 1, sprintLoad: nil, tooEasy: false, nudge: { _ in }, end: {})
         case "sprint": IntervalScreen(snapshot: Demo.intervalSnapshot(.rehit, level: 3, at: 186), workout: .rehit, level: 3,
                                       sprintLoad: .fraction(0.5), tooEasy: false, nudge: { _ in }, end: {})
-        case "readiness": ReadinessPromptView(bpm: 152, baseline: 143) { _ in }
+        case "readiness": ReadinessPromptView(bpm: 152, baseline: 143, snapshot: Demo.intervalSnapshot(.fourByFour, at: 575)) { _ in }
         case "effort": EffortPickerView { _ in }
         case "intervalsummary": IntervalSummaryView(record: Demo.intervalRecord, nextTargetWatts: 250) {}
         case "talk": TalkTestSheet { _ in }

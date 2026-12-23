@@ -241,7 +241,8 @@ struct IntervalView: View {
         ZStack {
             if let snapshot = engine.snapshot, let workout = engine.workout {
                 IntervalScreen(snapshot: snapshot, workout: workout, level: engine.level, sprintLoad: engine.sprintLoad,
-                               tooEasy: engine.tooEasyVisible, nudge: { engine.nudge($0) }, end: { engine.end() })
+                               tooEasy: engine.tooEasyVisible, covered: engine.readinessPrompt != nil,
+                               nudge: { engine.nudge($0) }, end: { engine.end() })
             } else {
                 VStack(spacing: 6) {
                     ProgressView()
@@ -249,7 +250,7 @@ struct IntervalView: View {
                 }
             }
             if let prompt = engine.readinessPrompt {
-                ReadinessPromptView(bpm: prompt.bpm, baseline: prompt.baseline) { engine.answerReadiness($0) }
+                ReadinessPromptView(bpm: prompt.bpm, baseline: prompt.baseline, snapshot: engine.snapshot) { engine.answerReadiness($0) }
             }
             if let message = engine.errorMessage {
                 ErrorBanner(message: message) { engine.errorMessage = nil }
@@ -265,10 +266,12 @@ struct IntervalScreen: View {
     let level: Int
     let sprintLoad: SprintLoad?
     let tooEasy: Bool
+    var covered = false
     let nudge: (Int) -> Void
     let end: () -> Void
     @State private var crown = 0.0
     @State private var confirmEnd = false
+    @State private var showNudge = false
     @FocusState private var crownFocused: Bool
 
     var body: some View {
@@ -282,8 +285,9 @@ struct IntervalScreen: View {
                 HStack(alignment: .lastTextBaseline, spacing: 4) {
                     Number(text: bigText, size: snapshot.target == .sprint ? 38 : 52, color: isHard ? FlasColor.ice : FlasColor.white)
                     if snapshot.target != .sprint { Label2(text: "W") }
-                    if snapshot.nudge != 0, snapshot.target != .sprint {
+                    if showNudge, snapshot.nudge != 0, snapshot.step.kind.isEffort {
                         Label2(text: Format.signed(snapshot.nudge), color: FlasColor.amber)
+                            .transition(.opacity)
                     }
                 }
                 if snapshot.target == .sprint { Label2(text: loadText, color: FlasColor.white) }
@@ -320,6 +324,15 @@ struct IntervalScreen: View {
         }
         .padding(.horizontal, 4)
         .onAppear { crownFocused = true }
+        // The Crown belongs to the ride again once a question or dialog closes.
+        .onChange(of: covered) { _, now in if !now { crownFocused = true } }
+        .onChange(of: confirmEnd) { _, now in if !now { crownFocused = true } }
+        .task(id: snapshot.nudge) {
+            guard snapshot.nudge != 0 else { return }
+            withAnimation { showNudge = true }
+            try? await Task.sleep(for: .seconds(1.5))
+            withAnimation { showNudge = false }
+        }
         .confirmationDialog("End the workout?", isPresented: $confirmEnd) {
             Button("End workout", role: .destructive, action: end)
             Button("Keep riding", role: .cancel) {}
@@ -385,11 +398,21 @@ struct IntervalScreen: View {
 struct ReadinessPromptView: View {
     let bpm: Double
     let baseline: Double
+    var snapshot: IntervalSnapshot?
     let answer: (ReadinessAnswer) -> Void
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 6) {
+                // Keep riding while deciding: what to hold, and for how long.
+                if let snapshot, case .watts(let watts) = snapshot.target {
+                    HStack {
+                        Label2(text: "\(snapshot.step.kind.isEffort ? "HOLD" : "RIDE") \(watts) W",
+                               color: snapshot.step.kind.isEffort ? FlasColor.ice : FlasColor.white)
+                        Spacer()
+                        Label2(text: Format.shortClock(snapshot.stepSecondsLeft), color: FlasColor.white)
+                    }
+                }
                 Text("Heart rate is high today")
                     .font(FlasFont.body(16))
                     .foregroundStyle(FlasColor.white)
@@ -436,19 +459,19 @@ struct EffortPickerView: View {
     var body: some View {
         VStack(spacing: 4) {
             Label2(text: "HOW HARD WAS IT?")
-            Number(text: "\(Int(effort))", size: 52, color: FlasColor.ice)
+            Number(text: "\(Int(effort.rounded()))", size: 52, color: FlasColor.ice)
                 .focusable()
                 .focused($focused)
                 .focusEffectDisabled()
                 .digitalCrownRotation($effort, from: 6, through: 20, by: 1, sensitivity: .low, isContinuous: false)
-            Text(Self.word(Int(effort)))
+            Text(Self.word(Int(effort.rounded())))
                 .font(FlasFont.body(14))
                 .foregroundStyle(FlasColor.white)
             Spacer(minLength: 0)
             HStack {
                 Button("Skip") { rate(nil) }
                     .tint(FlasColor.panel)
-                Button("Save") { rate(Int(effort)) }
+                Button("Save") { rate(Int(effort.rounded())) }
                     .tint(FlasColor.ice)
                     .foregroundStyle(FlasColor.ground)
             }

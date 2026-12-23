@@ -88,6 +88,9 @@ public struct IntervalSession: Sendable {
     public static let dropPoints = 5
     public static let maxDrops = 3
     public static let pauseAfterDrop = 10.0
+    /// A cadence gap this long (or any trainer dropout) pauses the check like a drop:
+    /// the reconnected trainer reapplies the load while the legs spin back up.
+    public static let gapSeconds = 3
     public static let nudgeLimit = 5
     public static let offsetLimit = 20
     public static let readinessWindow = 60.0
@@ -115,6 +118,9 @@ public struct IntervalSession: Sendable {
     private var readinessOffset = 0
     private var lowSeconds = 0
     private var pauseUntil: Double?
+    /// Seconds in a row without cadence, and whether the trainer was gone in them.
+    private var gapSeconds = 0
+    private var gapDisconnected = false
     private var lastIndex: Int?
     private var reached = 0.0
 
@@ -128,6 +134,7 @@ public struct IntervalSession: Sendable {
     private var readinessSum = 0.0
     private var readinessCount = 0
     private var readinessLow = false
+    private var readinessCadenceCount = 0
     private var readinessDone = false
     private var readinessBPM: Double?
     private var tooEasyPrompts = 0
@@ -277,10 +284,13 @@ public struct IntervalSession: Sendable {
                 readinessSum += hr
                 readinessCount += 1
             }
-            if let cadence = input.cadence, cadence < Self.lowCadence { readinessLow = true }
+            if let cadence = input.cadence, input.trainerConnected {
+                readinessCadenceCount += 1
+                if cadence < Self.lowCadence { readinessLow = true }
+            }
         } else if t >= end {
             readinessDone = true
-            if readinessCount >= Self.minimumHeartSeconds, !readinessLow {
+            if readinessCount >= Self.minimumHeartSeconds, readinessCadenceCount >= Self.minimumHeartSeconds, !readinessLow {
                 let bpm = readinessSum / Double(readinessCount)
                 readinessBPM = bpm
                 events.append(.readinessReading(bpm: bpm))
@@ -291,10 +301,22 @@ public struct IntervalSession: Sendable {
     private mutating func failureCheck(_ input: SecondInput, step: WorkoutStep, events: inout [IntervalEvent]) {
         guard step.kind.isEffort else {
             lowSeconds = 0
+            gapSeconds = 0
+            gapDisconnected = false
             return
         }
+        guard input.trainerConnected, let cadence = input.cadence else {
+            gapSeconds += 1
+            if !input.trainerConnected { gapDisconnected = true }
+            return
+        }
+        if gapDisconnected || gapSeconds >= Self.gapSeconds {
+            lowSeconds = 0
+            pauseUntil = input.t + Self.pauseAfterDrop
+        }
+        gapSeconds = 0
+        gapDisconnected = false
         if let pauseUntil, input.t < pauseUntil { return }
-        guard let cadence = input.cadence else { return }
         lowSeconds = cadence < Self.lowCadence ? lowSeconds + 1 : 0
         guard lowSeconds >= Self.lowCadenceSeconds, drops < Self.maxDrops else { return }
         drops += 1

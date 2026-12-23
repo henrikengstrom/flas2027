@@ -13,10 +13,10 @@ final class IntervalSessionTests: XCTestCase {
     /// Ticks every second in `range`; returns the snapshots keyed by t.
     @discardableResult
     private func ride(_ session: inout IntervalSession, _ range: ClosedRange<Int>, cadence: Double? = 85,
-                      power: Double? = 200, hr: Double? = 150) -> [Int: IntervalSnapshot] {
+                      power: Double? = 200, hr: Double? = 150, connected: Bool = true) -> [Int: IntervalSnapshot] {
         var out: [Int: IntervalSnapshot] = [:]
         for t in range {
-            out[t] = session.tick(SecondInput(t: Double(t), power: power, cadence: cadence, heartRate: hr, trainerConnected: true))
+            out[t] = session.tick(SecondInput(t: Double(t), power: power, cadence: cadence, heartRate: hr, trainerConnected: connected))
         }
         return out
     }
@@ -121,10 +121,31 @@ final class IntervalSessionTests: XCTestCase {
         ride(&s, 0...609)
         let gap = ride(&s, 610...629, cadence: nil)
         XCTAssertTrue(events(gap).isEmpty)
-        ride(&s, 630...633, cadence: 55)
-        ride(&s, 634...634, cadence: nil)
-        let snaps = ride(&s, 635...635, cadence: 55)
-        XCTAssertEqual(snaps[635]?.events, [.dropped(newOffset: -5)])
+        ride(&s, 630...639)                      // the pause after the gap
+        ride(&s, 640...643, cadence: 55)
+        ride(&s, 644...644, cadence: nil)        // one missing second keeps the count
+        let snaps = ride(&s, 645...645, cadence: 55)
+        XCTAssertEqual(snaps[645]?.events, [.dropped(newOffset: -5)])
+    }
+
+    func testReconnectPausesTheFailureCheck() {
+        var s = make()
+        ride(&s, 0...609)
+        ride(&s, 610...613, cadence: 55)                                   // 4 low
+        ride(&s, 614...628, cadence: nil, power: nil, connected: false)   // 15 s dropout
+        let back = ride(&s, 629...636, cadence: 45)                        // 8 low while ERG reapplies
+        XCTAssertFalse(events(back).contains { if case .dropped = $0.1 { true } else { false } })
+        let later = ride(&s, 637...645, cadence: 45)                       // pause over: drops after 5 counted
+        XCTAssertEqual(events(later).filter { if case .dropped = $0.1 { true } else { false } }.map(\.0), [643])
+    }
+
+    func testLongNilCadenceRunAlsoPauses() {
+        var s = make()
+        ride(&s, 0...609)
+        ride(&s, 610...613, cadence: 55)
+        ride(&s, 614...616, cadence: nil)        // 3 s of nothing, still "connected"
+        let back = ride(&s, 617...617, cadence: 55)
+        XCTAssertTrue(events(back).isEmpty)
     }
 
     func testOffsetIsClampedToMinusTwenty() {
@@ -159,6 +180,14 @@ final class IntervalSessionTests: XCTestCase {
         ride(&s, 0...519)
         ride(&s, 520...520, cadence: 55)
         let snaps = ride(&s, 521...600)
+        XCTAssertFalse(events(snaps).contains { if case .readinessReading = $0.1 { true } else { false } })
+    }
+
+    func testReadinessNeedsCadenceToo() {
+        var s = make()
+        ride(&s, 0...509)
+        ride(&s, 510...525, cadence: nil, connected: false)
+        let snaps = ride(&s, 526...600, hr: 140)
         XCTAssertFalse(events(snaps).contains { if case .readinessReading = $0.1 { true } else { false } })
     }
 

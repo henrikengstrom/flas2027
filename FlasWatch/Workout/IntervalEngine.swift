@@ -56,6 +56,10 @@ final class IntervalEngine {
     @ObservationIgnored private var readinessBaseline: Double?
     @ObservationIgnored private var readinessAnswer: String?
     @ObservationIgnored private var reachedWork = false
+    @ObservationIgnored private var lastKind: StepKind?
+    /// Saved when the ride ends, before the effort answer, so a watch that ends
+    /// Flås meanwhile loses only the answer.
+    @ObservationIgnored private var saved: IntervalRecord?
 
     init(trainer: any TrainerLink, profiles: ProfileStore, health: HealthProfileReader,
          simulated: Bool, tickInterval: Duration = .seconds(1)) {
@@ -72,11 +76,10 @@ final class IntervalEngine {
 
     func start(_ workout: IntervalWorkout, level: Int, easy: Bool) {
         guard stage == .idle, let profile = profiles.profile, let anchor = profiles.intervalAnchor,
-              var progress = profiles.progress(for: workout) else {
+              let progress = profiles.progress(for: workout) else {
             log.error("interval start refused")
             return
         }
-        progress.level = level
         log.info("start \(workout.rawValue) level \(level) at P15 \(anchor.watts) W, offset \(progress.offset)\(easy ? ", easy" : "")")
         self.workout = workout
         self.level = level
@@ -92,6 +95,8 @@ final class IntervalEngine {
         readinessAnswer = nil
         tooEasyVisible = false
         reachedWork = false
+        lastKind = nil
+        saved = nil
         inSprint = false
         activeSeconds = 0
         startDate = .now
@@ -155,28 +160,41 @@ final class IntervalEngine {
         Task { await finishRide() }
     }
 
-    /// The effort answer (6–20), or nil when skipped. Saves the session and its progress.
+    /// The effort answer (6–20), or nil when skipped. The session was saved when the
+    /// ride ended; this adds the answer and moves the progress again from where it started.
     func rate(_ effort: Int?) {
-        guard stage == .rating, let session, let workout, var progress else { return }
-        var record = session.record(date: startDate, effort: effort)
-        record.readinessBaseline = readinessBaseline
-        record.readinessAnswer = readinessAnswer
-        if let sprintLoad {
-            switch sprintLoad {
-            case .fraction(let f): record.sprintLoad = f; progress.sprintFraction = f; progress.sprintGrade = nil
-            case .grade(let g): record.sprintLoad = g; progress.sprintGrade = g; progress.sprintFraction = nil
-            }
-        }
-        profiles.intervalRecords.append(record)
-        let next = progress.after(record)
-        profiles.intervalProgress[workout.rawValue] = next
+        guard stage == .rating, var record = saved, let workout else { return }
+        record.effort = effort
+        let next = store(record)
         if let work = IntervalCatalog.steps(workout, level: next.level).first(where: { $0.kind == .work }), let percent = work.percent {
             nextTargetWatts = ergWatts(percent: percent, anchor: record.anchor.watts, offset: next.offset, easy: false)
         }
-        log.info("saved \(workout.rawValue): effort \(effort ?? 0), offset \(progress.offset) → \(next.offset), level \(next.level)")
+        log.info("rated \(workout.rawValue): effort \(effort ?? 0), next offset \(next.offset), level \(next.level)")
         summary = record
-        self.session = nil
+        saved = nil
+        session = nil
         stage = .idle
+    }
+
+    /// Writes the record (replacing an earlier save of the same session) and the
+    /// progress it earns from the progress the session started with.
+    @discardableResult
+    private func store(_ record: IntervalRecord) -> IntervalProgress {
+        if let index = profiles.intervalRecords.lastIndex(where: { $0.date == record.date && $0.workout == record.workout }) {
+            profiles.intervalRecords[index] = record
+        } else {
+            profiles.intervalRecords.append(record)
+        }
+        guard var progress else { return IntervalProgress.initial(record.workout, anchorSource: record.anchor.source) }
+        if let sprintLoad {
+            switch sprintLoad {
+            case .fraction(let f): progress.sprintFraction = f; progress.sprintGrade = nil
+            case .grade(let g): progress.sprintGrade = g; progress.sprintFraction = nil
+            }
+        }
+        let next = progress.after(record)
+        profiles.intervalProgress[record.workout.rawValue] = next
+        return next
     }
 
     func closeSummary() {
@@ -230,6 +248,9 @@ final class IntervalEngine {
             inSprint = false
         case .sprint:
             if !inSprint {
+                if !trainer.sprintSupport.canSprint {
+                    errorMessage = "The trainer won't hold a sprint load, so it stays at the last watts. Sprint as hard as you can anyway."
+                }
                 let load = sprintLoad ?? .default(for: trainer.sprintSupport)
                 sprintLoad = load
                 trainer.setSprintLoad(load)
@@ -250,9 +271,17 @@ final class IntervalEngine {
             switch event {
             case .stepChanged:
                 log.info("step \(snap.stepIndex) \(snap.step.kind.rawValue) at \(Int(snap.elapsed)) s")
-                let hard = snap.step.kind.isEffort || snap.step.kind == .sprint
-                if snap.step.kind != .surge || snap.stepIndex == 0 { device.play(hard ? .start : .stop) }
-                if hard { tooEasyVisible = false }
+                let kind = snap.step.kind
+                // A buzz at every change: go for a surge, a sprint or a bout; ease off
+                // from a surge back to the bout; stop for recoveries.
+                switch kind {
+                case .surge, .sprint: device.play(.start)
+                case .work: device.play(lastKind == .surge ? .directionDown : .start)
+                case .recovery, .coolDown: device.play(.stop)
+                case .warmUp: device.play(.click)
+                }
+                lastKind = kind
+                if kind.isEffort || kind == .sprint { tooEasyVisible = false }
                 // The readiness question stays up to the end of the first bout.
                 if readinessPrompt != nil, snap.step.kind == .recovery || snap.step.kind == .coolDown {
                     readinessPrompt = nil
@@ -291,6 +320,7 @@ final class IntervalEngine {
         tickTask = nil
         trainer.releaseControl()
         flushSamples(force: true)
+        if readinessPrompt != nil { readinessAnswer = "none" }
         readinessPrompt = nil
         tooEasyVisible = false
         let worked = reachedWork
@@ -300,9 +330,20 @@ final class IntervalEngine {
             "FlasWorkoutLevel": session?.level ?? 1,
         ]
         if session?.record(date: startDate, effort: nil).easy == true { metadata["FlasEasy"] = 1 }
-        if worked {
+        if worked, let session {
+            var record = session.record(date: startDate, effort: nil)
+            record.readinessBaseline = readinessBaseline
+            record.readinessAnswer = readinessAnswer
+            if let sprintLoad {
+                switch sprintLoad {
+                case .fraction(let f): record.sprintLoad = f
+                case .grade(let g): record.sprintLoad = g
+                }
+            }
+            saved = record
+            store(record)
             stage = .rating
-            log.info("ride over; asking for effort")
+            log.info("ride over and saved; asking for effort")
         } else {
             // Stopped in the warm-up: nothing to rate or to learn from.
             log.info("ended before the first bout; no record")
