@@ -92,6 +92,24 @@ final class RampTestTests: XCTestCase {
         XCTAssertEqual(test.peakWatts, 124)
     }
 
+    func testAfterADropoutPeakNeedsThreeGoodSecondsInARow() {
+        var test = RampTest(startWatts: 100, profile: rider)
+        run(&test, 0..<400)                                   // peak 124 at t = 399
+        run(&test, 400..<460, cadence: { _ in nil })          // trainer gone for a minute; target keeps rising
+        run(&test, 460..<462)                                 // two good seconds: not yet
+        run(&test, 462..<467, cadence: { _ in 50 })
+        XCTAssertEqual(test.phase, .coolDown)
+        XCTAssertEqual(test.peakWatts, 124)
+    }
+
+    func testARampMustBeRiddenForAMinuteNotJustLast() {
+        var test = RampTest(startWatts: 100, profile: rider)
+        run(&test, 0..<310)                                   // 10 s of ramp ridden
+        run(&test, 310..<370, cadence: { _ in nil })          // then the trainer drops
+        test.stop(at: 370)
+        XCTAssertNil(test.result(date: .now))
+    }
+
     func testLowCadenceInTheWarmUpEndsNothing() {
         var test = RampTest(startWatts: 100, profile: rider)
         XCTAssertEqual(run(&test, 0..<60, cadence: { _ in 0 })?.phase, .warmUp)

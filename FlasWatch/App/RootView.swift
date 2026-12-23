@@ -21,7 +21,9 @@ struct RootView: View {
                     }
             } else if let outcome = model.ramp.outcome {
                 NavigationStack {
-                    RampResultView(outcome: outcome, profiles: model.profiles) { model.ramp.closeOutcome() }
+                    RampResultView(outcome: outcome, profiles: model.profiles, savedToHealth: model.ramp.savedToHealth) {
+                        model.ramp.closeOutcome()
+                    }
                 }
                 .overlay {
                     if let message = model.ramp.errorMessage {
@@ -100,8 +102,8 @@ struct DemoRouter: View {
         case "rampintro": RampIntroView(profiles: model.profiles, trainer: model.trainer) {}
         case "safety": SafetyQuestionsView(initial: nil, medicationDefault: false, buttonTitle: "Continue") { _ in }
         case "advice": SafetyAdviceView {}
-        case "ramp": RampScreen(snapshot: Demo.rampSnapshot(.ramp)) {}
-        case "rampwarmup": RampScreen(snapshot: Demo.rampSnapshot(.warmUp)) {}
+        case "ramp": RampScreen(snapshot: Demo.rampSnapshot(.ramp)) { _ in }
+        case "rampwarmup": RampScreen(snapshot: Demo.rampSnapshot(.warmUp)) { _ in }
         case "rampresult": RampResultView(outcome: .measured(Demo.rampResult), profiles: model.profiles) {}
         case "talk": TalkTestSheet { _ in }
         case "weight": DemoMeasure(title: "Weight", measure: .weight, value: 85, range: 35...200, profiles: model.profiles)

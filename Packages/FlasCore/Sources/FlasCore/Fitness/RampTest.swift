@@ -12,9 +12,12 @@ public enum RampProtocol {
     /// Below this cadence for `lowCadenceSeconds` in a row, the rider is done.
     public static let lowCadence = 60.0
     public static let lowCadenceSeconds = 5
+    /// Good cadence this many seconds in a row before a target counts toward the
+    /// peak: after a trainer dropout ERG needs a moment to apply the risen load.
+    public static let goodCadenceSeconds = 3
     /// Heart rate keeps rising for a while after the effort: count it this long into the cool-down.
     public static let heartRateSecondsAfterRamp = 120.0
-    /// A shorter ramp than this measures nothing.
+    /// A ramp ridden for less than this measures nothing.
     public static let minimumRampSeconds = 60.0
     public static let minimumStartWatts = 50
     /// Start this far under the expected peak: about ten minutes of ramp.
@@ -116,6 +119,9 @@ public struct RampTest: Sendable {
     private var rampStart: Double?
     private var coolDownStart: Double?
     private var lowSeconds = 0
+    private var goodSeconds = 0
+    /// When the peak was last credited.
+    private var lastGoodSecond: Double?
 
     public init(startWatts: Int, profile: RiderProfile) {
         self.startWatts = startWatts
@@ -138,15 +144,22 @@ public struct RampTest: Sendable {
 
         if phase == .ramp, let cadence = input.cadence {
             if cadence >= RampProtocol.lowCadence {
-                peakWatts = target
+                goodSeconds += 1
                 lowSeconds = 0
+                if goodSeconds >= RampProtocol.goodCadenceSeconds {
+                    peakWatts = target
+                    lastGoodSecond = t
+                }
             } else {
+                goodSeconds = 0
                 lowSeconds += 1
                 if lowSeconds >= RampProtocol.lowCadenceSeconds {
                     beginCoolDown(at: t)
                     target = startWatts
                 }
             }
+        } else if phase == .ramp {
+            goodSeconds = 0     // no reading: the trainer dropped out
         }
 
         if let bpm = input.heartRate, countsHeartRate(at: t) {
@@ -178,8 +191,8 @@ public struct RampTest: Sendable {
 
     /// Nil when the ramp never ran long enough to measure anything.
     public func result(date: Date) -> RampResult? {
-        guard let peakWatts, let rampStart, let coolDownStart,
-              coolDownStart - rampStart >= RampProtocol.minimumRampSeconds else { return nil }
+        guard let peakWatts, let rampStart, let coolDownStart, let lastGoodSecond,
+              lastGoodSecond - rampStart >= RampProtocol.minimumRampSeconds else { return nil }
         let peak = Double(peakWatts)
         return RampResult(
             date: date, protocolVersion: RampProtocol.version, startWatts: startWatts, peakWatts: peakWatts,

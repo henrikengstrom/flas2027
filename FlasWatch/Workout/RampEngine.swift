@@ -25,6 +25,8 @@ final class RampEngine {
     /// Shown until the rider closes it.
     private(set) var outcome: RampOutcome?
     var errorMessage: String?
+    /// The last result's VO2 max reached Health.
+    private(set) var savedToHealth = false
 
     @ObservationIgnored let trainer: any TrainerLink
     @ObservationIgnored private let profiles: ProfileStore
@@ -63,6 +65,7 @@ final class RampEngine {
         log.info("ramp start at \(startWatts) W")
         outcome = nil
         errorMessage = nil
+        savedToHealth = false
         test = RampTest(startWatts: startWatts, profile: profile)
         activeSeconds = 0
         startDate = .now
@@ -88,12 +91,23 @@ final class RampEngine {
             }
         }
         startTicking()
+        if !simulated {
+            Task { [weak self, weak recorder] in
+                try? await Task.sleep(for: .seconds(15))
+                guard let self, self.isRunning, self.recorder === recorder,
+                      !(recorder?.collecting ?? false) else { return }
+                self.errorMessage = "Health workout isn't running. Keep your wrist up: the watch may pause Flås and the test."
+            }
+        }
     }
 
     /// Stop: in the ramp it ends the test and starts the cool-down; in the
     /// warm-up or cool-down it ends the session.
-    func stop() {
+    /// `seen` is the phase on screen when the rider tapped: if it has moved on
+    /// since (a confirmation was open), the tap is ignored.
+    func stop(seen: RampPhase? = nil) {
         guard isRunning, var test else { return }
+        if let seen, seen != test.phase { return }
         test.stop(at: activeSeconds)
         self.test = test
         log.info("stop in \(test.phase.rawValue)")
@@ -117,6 +131,14 @@ final class RampEngine {
                 next = next.advanced(by: interval)
                 try? await Task.sleep(until: next, clock: clock)
                 guard let self, !Task.isCancelled else { return }
+                // Suspended by the system: don't replay the gap as a burst of
+                // ticks, which would credit targets the rider never rode.
+                let behind = clock.now - next
+                if behind > max(interval * 2, .seconds(2)) {
+                    log.error("ticks resumed \(String(describing: behind)) late; skipping the gap")
+                    self.errorMessage = "The watch paused Flås for \(Int(behind.components.seconds)) s. The trainer held its load meanwhile."
+                    next = clock.now
+                }
                 await self.tickOnce()
             }
         }
@@ -175,23 +197,29 @@ final class RampEngine {
         self.test = nil
         stage = .idle
 
+        // VO2 max goes to Health only when the rider asked for it, and before
+        // the workout save, which can stall.
+        let saveVO2 = profiles.settings.saveVO2MaxToHealth
+        if let result, saveVO2 {
+            do {
+                try await health.saveVO2Max(result)
+                if outcome == .measured(result) { savedToHealth = true }
+            } catch {
+                errorMessage = "VO2 max could not be saved to Health: \(error.localizedDescription)"
+            }
+        }
         var metadata: [String: Any] = ["FlasRampProtocol": RampProtocol.version]
         if let result {
             metadata["FlasRampPeakWatts"] = result.peakWatts
-            metadata["FlasVO2Max"] = result.estimate.mlPerKgMin
-            metadata["FlasVO2MaxFormula"] = result.estimate.formula
+            if saveVO2 {
+                metadata["FlasVO2Max"] = result.estimate.mlPerKgMin
+                metadata["FlasVO2MaxFormula"] = result.estimate.formula
+            }
         }
         do {
             _ = try await recorder?.finish(metadata: metadata) { _ -> Bool? in nil }
         } catch {
             errorMessage = "Workout could not be saved: \(error.localizedDescription)"
-        }
-        if let result, profiles.settings.saveVO2MaxToHealth {
-            do {
-                try await health.saveVO2Max(result)
-            } catch {
-                errorMessage = "VO2 max could not be saved to Health: \(error.localizedDescription)"
-            }
         }
     }
 

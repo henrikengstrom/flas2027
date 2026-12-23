@@ -151,7 +151,8 @@ struct SafetyQuestionsView: View {
             loaded = true
             heart = initial?.heartCondition ?? false
             symptoms = initial?.symptoms ?? false
-            medication = initial?.medication ?? medicationDefault
+            // The profile holds the medication answer; Your numbers edits it too.
+            medication = medicationDefault
         }
     }
 
@@ -216,7 +217,7 @@ struct RampView: View {
     var body: some View {
         ZStack {
             if let snapshot = engine.snapshot {
-                RampScreen(snapshot: snapshot) { engine.stop() }
+                RampScreen(snapshot: snapshot) { seen in engine.stop(seen: seen) }
             } else {
                 VStack(spacing: 6) {
                     ProgressView()
@@ -233,8 +234,10 @@ struct RampView: View {
 /// One second of the test: the phase, the target, cadence and heart rate.
 struct RampScreen: View {
     let snapshot: RampSnapshot
-    let stop: () -> Void
+    /// Called with the phase the rider was looking at.
+    let stop: (RampPhase) -> Void
     @State private var confirmStop = false
+    @State private var confirmPhase: RampPhase?
 
     var body: some View {
         VStack(spacing: 4) {
@@ -264,7 +267,12 @@ struct RampScreen: View {
                 .frame(maxWidth: .infinity)
             Spacer(minLength: 0)
             Button(buttonTitle) {
-                if snapshot.phase == .ramp { stop() } else { confirmStop = true }
+                if snapshot.phase == .ramp {
+                    stop(.ramp)
+                } else {
+                    confirmPhase = snapshot.phase
+                    confirmStop = true
+                }
             }
             .font(FlasFont.body(15))
             .tint(snapshot.phase == .ramp ? FlasColor.red : FlasColor.panel)
@@ -272,9 +280,13 @@ struct RampScreen: View {
         }
         .padding(.horizontal, 4)
         .confirmationDialog(confirmTitle, isPresented: $confirmStop) {
-            Button(snapshot.phase == .warmUp ? "End without testing" : "Finish", role: .destructive) { stop() }
+            Button(confirmPhase == .warmUp ? "End without testing" : "Finish", role: .destructive) {
+                if let confirmPhase { stop(confirmPhase) }
+            }
             Button("Keep riding", role: .cancel) {}
         }
+        // The question was about the phase that just ended.
+        .onChange(of: snapshot.phase) { confirmStop = false }
     }
 
     private var phaseLine: String {
@@ -313,7 +325,7 @@ struct RampScreen: View {
     }
 
     private var confirmTitle: String {
-        snapshot.phase == .warmUp ? "End before the ramp? There'll be no result." : "Skip the rest of the cool-down?"
+        confirmPhase == .warmUp ? "End before the ramp? There'll be no result." : "Skip the rest of the cool-down?"
     }
 
     private func metric(_ value: String, _ unit: String, color: Color) -> some View {
@@ -329,6 +341,7 @@ struct RampScreen: View {
 struct RampResultView: View {
     let outcome: RampOutcome
     @Bindable var profiles: ProfileStore
+    var savedToHealth = false
     let done: () -> Void
     @State private var maxHRTaken = false
 
@@ -407,7 +420,7 @@ struct RampResultView: View {
             .padding(.top, 4)
         }
         note("From peak power with Storer 1990's formula. Separate from Apple's Cardio Fitness, which comes from walks and runs."
-             + (profiles.settings.saveVO2MaxToHealth ? " Saved to Health." : ""))
+             + (savedToHealth ? " Saved to Health." : ""))
     }
 
     private func previousResult(before result: RampResult) -> RampResult? {
