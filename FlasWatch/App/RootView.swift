@@ -19,6 +19,21 @@ struct RootView: View {
                         launched = true
                         await model.autoStart()
                     }
+            } else if let record = model.intervals.summary {
+                NavigationStack {
+                    IntervalSummaryView(record: record, nextTargetWatts: model.intervals.nextTargetWatts) {
+                        model.intervals.closeSummary()
+                    }
+                }
+                .overlay {
+                    if let message = model.intervals.errorMessage {
+                        ErrorBanner(message: message) { model.intervals.errorMessage = nil }
+                    }
+                }
+            } else if model.intervals.stage == .rating {
+                EffortPickerView { model.intervals.rate($0) }
+            } else if model.intervals.stage != .idle {
+                IntervalView(engine: model.intervals)
             } else if let outcome = model.ramp.outcome {
                 NavigationStack {
                     RampResultView(outcome: outcome, profiles: model.profiles, savedToHealth: model.ramp.savedToHealth) {
@@ -51,7 +66,9 @@ struct RootView: View {
                 NavigationStack {
                     StartView(profiles: model.profiles, trainer: model.trainer, onStart: { plan in
                         Task { await model.engine.start(plan: plan) }
-                    }, startRamp: { model.ramp.start() })
+                    }, startRamp: { model.ramp.start() }, startWorkout: { workout, level, easy in
+                        model.intervals.start(workout, level: level, easy: easy)
+                    })
                 }
                 // Ask for Health here, before the first ride, so the sheet never
                 // covers a ride. A no-op once the rider has answered.
@@ -105,6 +122,17 @@ struct DemoRouter: View {
         case "ramp": RampScreen(snapshot: Demo.rampSnapshot(.ramp)) { _ in }
         case "rampwarmup": RampScreen(snapshot: Demo.rampSnapshot(.warmUp)) { _ in }
         case "rampresult": RampResultView(outcome: .measured(Demo.rampResult), profiles: model.profiles) {}
+        case "workoutlist": WorkoutListView(profiles: model.profiles, trainer: model.trainer) { _, _, _ in }
+        case "workout": WorkoutDetailView(workout: .fourByFour, profiles: model.profiles, trainer: model.trainer) { _, _, _ in }
+        case "interval": IntervalScreen(snapshot: Demo.intervalSnapshot(.fourByFour, at: 1100), workout: .fourByFour, level: 3,
+                                        sprintLoad: nil, tooEasy: false, nudge: { _ in }, end: {})
+        case "interval3015": IntervalScreen(snapshot: Demo.intervalSnapshot(.thirtyFifteen, at: 1310), workout: .thirtyFifteen,
+                                            level: 1, sprintLoad: nil, tooEasy: false, nudge: { _ in }, end: {})
+        case "sprint": IntervalScreen(snapshot: Demo.intervalSnapshot(.rehit, level: 3, at: 186), workout: .rehit, level: 3,
+                                      sprintLoad: .fraction(0.5), tooEasy: false, nudge: { _ in }, end: {})
+        case "readiness": ReadinessPromptView(bpm: 152, baseline: 143) { _ in }
+        case "effort": EffortPickerView { _ in }
+        case "intervalsummary": IntervalSummaryView(record: Demo.intervalRecord, nextTargetWatts: 250) {}
         case "talk": TalkTestSheet { _ in }
         case "weight": DemoMeasure(title: "Weight", measure: .weight, value: 85, range: 35...200, profiles: model.profiles)
         case "ftp": DemoFTP()

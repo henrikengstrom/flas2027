@@ -8,6 +8,7 @@ struct StartView: View {
     let trainer: any TrainerLink
     let onStart: (SessionPlan) -> Void
     var startRamp: () -> Void = {}
+    var startWorkout: (IntervalWorkout, Int, Bool) -> Void = { _, _, _ in }
 
     var body: some View {
         ScrollView {
@@ -57,6 +58,10 @@ struct StartView: View {
                     RampIntroView(profiles: profiles, trainer: trainer, start: startRamp)
                 }
 
+                OptionRow(label: "WORKOUT", value: workoutText) {
+                    WorkoutListView(profiles: profiles, trainer: trainer, start: startWorkout)
+                }
+
                 OptionRow(label: "RIDES", value: "History") { HistoryView() }
             }
         }
@@ -80,6 +85,12 @@ struct StartView: View {
     private var testText: String {
         guard let last = profiles.rampResults.last else { return "Ramp test" }
         return "Ramp · VO2 max \(RampFormat.vo2(last.estimate.mlPerKgMin))"
+    }
+
+    /// "4×4 · 3 days ago" once there's a workout.
+    private var workoutText: String {
+        guard let last = profiles.lastInterval() else { return "Intervals" }
+        return "\(last.workout.shortName) · \(last.date.formatted(.relative(presentation: .named)))"
     }
 
     private var minutes: Binding<Double> {

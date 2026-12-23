@@ -137,3 +137,30 @@ struct DemoPosition: View {
                    selection: $position, footer: ZonePosition.footer)
     }
 }
+
+extension Demo {
+    // MARK: Intervals
+
+    /// A real session ridden to `t`, with plausible readings.
+    static func intervalSnapshot(_ workout: IntervalWorkout, level: Int = 1, at t: Int) -> IntervalSnapshot {
+        var session = IntervalSession(workout: workout, level: level, anchor: Anchor(watts: 302, source: .ramp),
+                                      startOffset: 2, easy: false, maxHR: 186, todaysFormEnabled: true)
+        var snap: IntervalSnapshot?
+        for second in 0...t {
+            snap = session.tick(SecondInput(t: Double(second), power: workout == .rehit ? 612 : 247, cadence: 92,
+                                            heartRate: 168, trainerConnected: true))
+        }
+        return snap!
+    }
+
+    static var intervalRecord: IntervalRecord {
+        var session = IntervalSession(workout: .fourByFour, level: 3, anchor: Anchor(watts: 302, source: .ramp),
+                                      startOffset: 2, easy: false, maxHR: 186, todaysFormEnabled: true)
+        for second in 0...2400 {
+            let lowInBoutFour = (1863...1867).contains(second)
+            _ = session.tick(SecondInput(t: Double(second), power: 246, cadence: lowInBoutFour ? 52 : 90,
+                                         heartRate: second > 700 ? 171 : 140, trainerConnected: true))
+        }
+        return session.record(date: .now, effort: 17)
+    }
+}

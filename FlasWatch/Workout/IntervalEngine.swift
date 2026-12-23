@@ -22,6 +22,7 @@ final class IntervalEngine {
     private(set) var stage: Stage = .idle
     private(set) var snapshot: IntervalSnapshot?
     private(set) var workout: IntervalWorkout?
+    private(set) var level = 1
     /// Non-nil while the readiness question is unanswered.
     private(set) var readinessPrompt: (bpm: Double, baseline: Double)?
     /// "Felt easy? Turn the Crown up", shown through the recovery after a too-easy bout.
@@ -78,6 +79,7 @@ final class IntervalEngine {
         progress.level = level
         log.info("start \(workout.rawValue) level \(level) at P15 \(anchor.watts) W, offset \(progress.offset)\(easy ? ", easy" : "")")
         self.workout = workout
+        self.level = level
         self.progress = progress
         session = IntervalSession(workout: workout, level: level, anchor: anchor, startOffset: progress.offset, easy: easy,
                                   maxHR: profile.maxHR.map(Double.init), todaysFormEnabled: !profile.onHRMedication)
