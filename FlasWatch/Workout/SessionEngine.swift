@@ -38,10 +38,8 @@ final class SessionEngine: NSObject {
     @ObservationIgnored private let simulated: Bool
 
     @ObservationIgnored private var session: ZoneSession?
-    @ObservationIgnored private var workout: HKWorkoutSession?
-    @ObservationIgnored private var builder: HKLiveWorkoutBuilder?
-    /// True once the builder is collecting; Health samples wait until then.
-    @ObservationIgnored private var collecting = false
+    /// This ride's Health workout; a new one each ride.
+    @ObservationIgnored private var recorder: WorkoutRecorder?
     @ObservationIgnored private var heartSource: HeartRateSource = LiveHeartRate()
     @ObservationIgnored private var tickTask: Task<Void, Never>?
     @ObservationIgnored private var activeSeconds = 0.0
@@ -103,15 +101,16 @@ final class SessionEngine: NSObject {
         // health daemon would otherwise leave Start doing nothing.
         stage = .running
         isPaused = false
-        collecting = false
+        let recorder = makeRecorder()
+        self.recorder = recorder
         startTicking()
         log.info("ticking")
-        Task { await startWorkout(at: startDate) }
+        Task { await startWorkout(recorder, at: startDate) }
         if !simulated {
             let id = rideID
             Task { [weak self] in
                 try? await Task.sleep(for: .seconds(15))
-                guard let self, self.isRunning, self.rideID == id, !self.collecting else { return }
+                guard let self, self.isRunning, self.rideID == id, !(self.recorder?.collecting ?? false) else { return }
                 self.errorMessage = "Health workout isn't running. The watch may pause Flås when your wrist is down."
             }
         }
@@ -120,7 +119,7 @@ final class SessionEngine: NSObject {
     func pause() {
         guard isRunning, !isPaused else { return }
         isPaused = true
-        workout?.pause()
+        recorder?.pause()
         // Let the legs off: the trainer's lowest target until resumed.
         trainer.setTargetPower(trainer.powerRange?.minimum ?? 0)
     }
@@ -128,7 +127,7 @@ final class SessionEngine: NSObject {
     func resume() {
         guard isRunning, isPaused else { return }
         isPaused = false
-        workout?.resume()
+        recorder?.resume()
         if let watts = snapshot?.targetWatts { trainer.setTargetPower(watts) }
     }
 
@@ -154,16 +153,14 @@ final class SessionEngine: NSObject {
         profiles.learned = session.updatedLearnedValues()
 
         flushSamples(force: true)
-        let workout = self.workout, builder = self.builder, wasCollecting = collecting
-        self.workout = nil
-        self.builder = nil
-        collecting = false
+        let recorder = self.recorder
+        self.recorder = nil
         summary = finished
         stage = .idle
         log.info("ride saved; finishing workout")
 
         // The workout belongs to this ride only, so a new ride started meanwhile is untouched.
-        if let apple = await finishWorkout(workout: workout, builder: builder, collecting: wasCollecting,
+        if let apple = await finishWorkout(recorder,
                                            summary: finished, calorieMode: calorieMode) {
             record.summaryJSON = (try? JSONEncoder().encode({ var s = finished; s.appleKcal = apple; return s }())) ?? record.summaryJSON
             try? context.save()
@@ -300,36 +297,31 @@ final class SessionEngine: NSObject {
 
     // MARK: - HealthKit
 
-    private func startWorkout(at date: Date) async {
-        guard HKHealthStore.isHealthDataAvailable() else { return }
-        try? await health.requestAuthorization()
-        guard isRunning else { return }
-        let configuration = HKWorkoutConfiguration()
-        configuration.activityType = .cycling
-        configuration.locationType = .indoor
+    private func makeRecorder() -> WorkoutRecorder {
+        let recorder = WorkoutRecorder(health: health)
+        recorder.onHeartRate = { [weak self, weak recorder] bpm, date in
+            guard let self, self.recorder === recorder else { return }
+            (self.heartSource as? LiveHeartRate)?.update(bpm: bpm, at: date)
+        }
+        recorder.onFailure = { [weak self, weak recorder] message in
+            guard let self, self.recorder === recorder else { return }
+            self.errorMessage = message
+        }
+        recorder.onSystemEnd = { [weak self, weak recorder] in
+            guard let self, self.isRunning, self.recorder === recorder else { return }
+            log.error("workout ended by the system; ending the ride")
+            self.errorMessage = "The watch ended the workout, so Flås ended the ride."
+            Task { await self.end() }
+        }
+        return recorder
+    }
+
+    private func startWorkout(_ recorder: WorkoutRecorder, at date: Date) async {
         do {
-            let workout = try HKWorkoutSession(healthStore: health.store, configuration: configuration)
-            let builder = workout.associatedWorkoutBuilder()
-            let source = HKLiveWorkoutDataSource(healthStore: health.store, workoutConfiguration: configuration)
-            if calorieMode == .takeover {
-                source.disableCollection(for: HKQuantityType(.activeEnergyBurned))
-                source.disableCollection(for: HKQuantityType(.basalEnergyBurned))
-            }
-            builder.dataSource = source
-            workout.delegate = self
-            builder.delegate = self
-            self.workout = workout
-            self.builder = builder
-            workout.startActivity(with: date)
-            log.info("workout activity started; beginning collection")
-            try await builder.beginCollection(at: date)
-            if isRunning, self.builder === builder {
-                collecting = true
-                log.info("collecting")
-            }
+            try await recorder.start(at: date, collectEnergy: calorieMode != .takeover)
         } catch {
             log.error("workout failed: \(error.localizedDescription)")
-            errorMessage = Self.workoutError(error)
+            if self.recorder === recorder { errorMessage = Self.workoutError(error) }
         }
     }
 
@@ -343,33 +335,22 @@ final class SessionEngine: NSObject {
     }
 
     /// Ends the workout and returns Apple's own total (active + basal) in shadow mode.
-    private func finishWorkout(workout: HKWorkoutSession?, builder: HKLiveWorkoutBuilder?, collecting: Bool,
-                               summary: SessionSummary, calorieMode: CalorieMode) async -> Double? {
-        guard let workout, let builder, collecting else {
-            // Collection never began: close the session and keep the ride.
-            workout?.end()
-            return nil
-        }
-        workout.end()
-        let end = Date.now
+    private func finishWorkout(_ recorder: WorkoutRecorder?, summary: SessionSummary,
+                               calorieMode: CalorieMode) async -> Double? {
+        guard let recorder else { return nil }
         do {
-            try await builder.endCollection(at: end)
-            try await builder.addMetadata([
+            return try await recorder.finish(metadata: [
                 "FlasTotalKcal": summary.totalKcal,
                 "FlasActiveKcal": summary.activeKcal,
                 "FlasWahooKcal": summary.wahooKcal,
                 "FlasBand": summary.band,
                 "FlasCalorieMode": calorieMode.rawValue,
-            ])
-            var apple: Double?
-            if calorieMode == .shadow {
+            ]) { recorder -> Double? in
+                guard calorieMode == .shadow else { return nil }
                 let kcal = HKUnit.kilocalorie()
-                let active = builder.statistics(for: HKQuantityType(.activeEnergyBurned))?.sumQuantity()?.doubleValue(for: kcal)
-                let basal = builder.statistics(for: HKQuantityType(.basalEnergyBurned))?.sumQuantity()?.doubleValue(for: kcal)
-                if let active { apple = active + (basal ?? 0) }
+                guard let active = recorder.sum(HKQuantityType(.activeEnergyBurned), unit: kcal) else { return nil }
+                return active + (recorder.sum(HKQuantityType(.basalEnergyBurned), unit: kcal) ?? 0)
             }
-            _ = try await builder.finishWorkout()
-            return apple
         } catch {
             errorMessage = "Workout could not be saved: \(error.localizedDescription)"
             return nil
@@ -378,7 +359,7 @@ final class SessionEngine: NSObject {
 
     /// Every 10 s: cycling power and cadence; in takeover mode also Flås's energy.
     private func flushSamples(force: Bool) {
-        guard collecting, let builder, let snapshot else { return }
+        guard let recorder, recorder.collecting, let snapshot else { return }
         let now = Date.now
         guard force || pendingPower.count >= Self.sampleInterval || pendingCadence.count >= Self.sampleInterval else { return }
         let start = lastSampleDate
@@ -412,53 +393,6 @@ final class SessionEngine: NSObject {
         pendingPower.removeAll()
         pendingCadence.removeAll()
         guard !samples.isEmpty else { return }
-        builder.add(samples) { _, _ in }
-    }
-
-    fileprivate func heartRateArrived(bpm: Double, at date: Date) {
-        (heartSource as? LiveHeartRate)?.update(bpm: bpm, at: date)
-    }
-
-    fileprivate func workoutFailed(_ message: String) {
-        errorMessage = message
-    }
-
-    /// The system ended or stopped our workout without being asked: end the
-    /// ride too, which releases the trainer and saves it.
-    fileprivate func workoutEndedBySystem(_ session: HKWorkoutSession) {
-        guard isRunning, session === workout else { return }
-        log.error("workout ended by the system; ending the ride")
-        errorMessage = "The watch ended the workout, so Flås ended the ride."
-        Task { await end() }
-    }
-}
-
-extension SessionEngine: HKLiveWorkoutBuilderDelegate {
-    nonisolated func workoutBuilder(_ workoutBuilder: HKLiveWorkoutBuilder, didCollectDataOf collectedTypes: Set<HKSampleType>) {
-        let heartRate = HKQuantityType(.heartRate)
-        guard collectedTypes.contains(heartRate),
-              let quantity = workoutBuilder.statistics(for: heartRate)?.mostRecentQuantity() else { return }
-        let bpm = quantity.doubleValue(for: HKUnit.count().unitDivided(by: .minute()))
-        let date = workoutBuilder.statistics(for: heartRate)?.mostRecentQuantityDateInterval()?.end ?? .now
-        Task { @MainActor [weak self] in self?.heartRateArrived(bpm: bpm, at: date) }
-    }
-
-    nonisolated func workoutBuilderDidCollectEvent(_ workoutBuilder: HKLiveWorkoutBuilder) {}
-}
-
-extension SessionEngine: HKWorkoutSessionDelegate {
-    nonisolated func workoutSession(_ workoutSession: HKWorkoutSession, didChangeTo toState: HKWorkoutSessionState,
-                                    from fromState: HKWorkoutSessionState, date: Date) {
-        guard toState == .ended || toState == .stopped else { return }
-        let id = ObjectIdentifier(workoutSession)
-        Task { @MainActor [weak self] in
-            guard let self, let current = self.workout, ObjectIdentifier(current) == id else { return }
-            self.workoutEndedBySystem(current)
-        }
-    }
-
-    nonisolated func workoutSession(_ workoutSession: HKWorkoutSession, didFailWithError error: Error) {
-        let message = error.localizedDescription
-        Task { @MainActor [weak self] in self?.workoutFailed("Workout error: \(message)") }
+        recorder.add(samples)
     }
 }
