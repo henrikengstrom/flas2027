@@ -39,6 +39,8 @@ final class RampEngine {
     @ObservationIgnored private var heartSource: HeartRateSource = LiveHeartRate()
     @ObservationIgnored private var tickTask: Task<Void, Never>?
     @ObservationIgnored private var activeSeconds = 0.0
+    @ObservationIgnored private var linkWatch = LinkWatch()
+    @ObservationIgnored private var lastLowSeconds = 0
     @ObservationIgnored private var startDate = Date.now
     @ObservationIgnored private var pendingPower: [Double] = []
     @ObservationIgnored private var pendingCadence: [Double] = []
@@ -68,6 +70,8 @@ final class RampEngine {
         savedToHealth = false
         test = RampTest(startWatts: startWatts, profile: profile)
         activeSeconds = 0
+        linkWatch = LinkWatch()
+        lastLowSeconds = 0
         startDate = .now
         lastSampleDate = startDate
         pendingPower = []
@@ -164,7 +168,21 @@ final class RampEngine {
         }
         if snap.phaseChanged {
             log.info("phase \(snap.phase.rawValue) at \(Int(snap.elapsed)) s, peak \(snap.peakWatts ?? 0) W")
-            WKInterfaceDevice.current().play(snap.phase == .ramp ? .start : .stop)
+            let haptic: WKHapticType = switch snap.phase {
+            case .ramp: .start
+            case .finished: .success
+            case .warmUp, .coolDown: .stop
+            }
+            WKInterfaceDevice.current().play(haptic)
+        } else if snap.phase == .ramp, snap.lowCadenceSeconds > lastLowSeconds {
+            // Under 60 rpm: a strong tap each second of the countdown to the end.
+            WKInterfaceDevice.current().play(.notification)
+        }
+        lastLowSeconds = snap.lowCadenceSeconds
+        if let link = linkWatch.update(connected: controlling) {
+            // Long buzz when the trainer is gone, a happy one when it's back.
+            log.info("trainer link \(link == .lost ? "lost" : "back")")
+            WKInterfaceDevice.current().play(link == .lost ? .failure : .success)
         }
         if let power { pendingPower.append(power) }
         if let cadence { pendingCadence.append(cadence) }

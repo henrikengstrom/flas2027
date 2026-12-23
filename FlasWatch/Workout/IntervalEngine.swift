@@ -57,6 +57,7 @@ final class IntervalEngine {
     @ObservationIgnored private var readinessAnswer: String?
     @ObservationIgnored private var reachedWork = false
     @ObservationIgnored private var lastKind: StepKind?
+    @ObservationIgnored private var linkWatch = LinkWatch()
     /// Saved when the ride ends, before the effort answer, so a watch that ends
     /// Flås meanwhile loses only the answer.
     @ObservationIgnored private var saved: IntervalRecord?
@@ -95,6 +96,7 @@ final class IntervalEngine {
         readinessAnswer = nil
         tooEasyVisible = false
         reachedWork = false
+        linkWatch = LinkWatch()
         lastKind = nil
         saved = nil
         inSprint = false
@@ -258,6 +260,11 @@ final class IntervalEngine {
             }
         }
         handle(snap)
+        if let link = linkWatch.update(connected: controlling) {
+            // Long buzz when the trainer is gone, a happy one when it's back.
+            log.info("trainer link \(link == .lost ? "lost" : "back")")
+            WKInterfaceDevice.current().play(link == .lost ? .failure : .success)
+        }
         if let power { pendingPower.append(power) }
         if let cadence { pendingCadence.append(cadence) }
         flushSamples(force: false)
@@ -287,6 +294,10 @@ final class IntervalEngine {
                     readinessPrompt = nil
                     readinessAnswer = "none"
                 }
+            case .countdown(let n):
+                // 3, 2, 1 taps, then the step's own buzz.
+                log.info("countdown \(n) at \(Int(snap.elapsed)) s")
+                device.play(.click)
             case .dropped(let offset):
                 log.info("dropped to offset \(offset) at \(Int(snap.elapsed)) s")
                 device.play(.failure)
@@ -306,7 +317,7 @@ final class IntervalEngine {
                 tooEasyVisible = true
                 device.play(.directionUp)
             case .finished:
-                break
+                device.play(.success)
             }
         }
     }
