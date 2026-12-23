@@ -64,7 +64,7 @@ struct RootView: View {
                 }
             } else {
                 NavigationStack {
-                    StartView(profiles: model.profiles, trainer: model.trainer, onStart: { plan in
+                    HomeView(profiles: model.profiles, trainer: model.trainer, startZone2: { plan in
                         Task { await model.engine.start(plan: plan) }
                     }, startRamp: { model.ramp.start() }, startWorkout: { workout, level, easy in
                         model.intervals.start(workout, level: level, easy: easy)
@@ -115,7 +115,9 @@ struct DemoRouter: View {
         case "zones": ZonesView(zones: Demo.zones, indicative: false)
         case "history": HistoryView(demoTrend: Demo.trend)
         case "firstrun": FirstRunView(profiles: model.profiles, trainer: model.trainer, health: nil)
-        case "start": StartView(profiles: model.profiles, trainer: model.trainer) { _ in }
+        case "start": HomeView(profiles: model.profiles, trainer: model.trainer) { _ in }
+        case "zone2options": Zone2OptionsView(profiles: model.profiles)
+        case "startend": HomeView(profiles: model.profiles, trainer: model.trainer) { _ in }.defaultScrollAnchor(.bottom)
         case "rampintro": RampIntroView(profiles: model.profiles, trainer: model.trainer) {}
         case "safety": SafetyQuestionsView(initial: nil, medicationDefault: false, buttonTitle: "Continue") { _ in }
         case "advice": SafetyAdviceView {}
