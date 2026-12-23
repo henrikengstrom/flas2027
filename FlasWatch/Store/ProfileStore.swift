@@ -45,6 +45,8 @@ final class ProfileStore {
         static let learned = "learned"
         static let firstRunDone = "firstRunDone"
         static let rampResults = "rampResults"
+        static let intervalRecords = "intervalRecords"
+        static let intervalProgress = "intervalProgress"
     }
 
     @ObservationIgnored private let defaults: UserDefaults
@@ -63,6 +65,10 @@ final class ProfileStore {
     var firstRunDone: Bool { didSet { save() } }
     /// Every ramp test, oldest first.
     var rampResults: [RampResult] { didSet { save() } }
+    /// Every interval session, oldest first.
+    var intervalRecords: [IntervalRecord] { didSet { save() } }
+    /// Each workout's offset and level, keyed by `IntervalWorkout.rawValue`.
+    var intervalProgress: [String: IntervalProgress] { didSet { save() } }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -71,6 +77,8 @@ final class ProfileStore {
         learned = Self.decode(LearnedValues.self, defaults.data(forKey: Key.learned)) ?? LearnedValues()
         firstRunDone = defaults.bool(forKey: Key.firstRunDone)
         rampResults = Self.decode([RampResult].self, defaults.data(forKey: Key.rampResults)) ?? []
+        intervalRecords = Self.decode([IntervalRecord].self, defaults.data(forKey: Key.intervalRecords)) ?? []
+        intervalProgress = Self.decode([String: IntervalProgress].self, defaults.data(forKey: Key.intervalProgress)) ?? [:]
     }
 
     /// Zones from the profile plus the learned ceiling adjustment.
@@ -93,6 +101,25 @@ final class ProfileStore {
                                        massKg: profile.massKg, sex: profile.sex)
     }
 
+    /// P15 for interval targets: the last ramp peak, else FTP / 0.70, else body mass.
+    var intervalAnchor: Anchor? {
+        guard let profile else { return nil }
+        return IntervalAnchor.resolve(lastPeak: rampResults.last?.peakWatts, ftp: profile.ftp,
+                                      massKg: profile.massKg, sex: profile.sex)
+    }
+
+    /// A workout's progress, started for a new rider and reset to a new anchor.
+    func progress(for workout: IntervalWorkout) -> IntervalProgress? {
+        guard let anchor = intervalAnchor else { return nil }
+        let stored = intervalProgress[workout.rawValue] ?? .initial(workout, anchorSource: anchor.source)
+        return stored.rebased(to: anchor)
+    }
+
+    /// The last session of a workout, or of any workout.
+    func lastInterval(_ workout: IntervalWorkout? = nil) -> IntervalRecord? {
+        intervalRecords.last { workout == nil || $0.workout == workout }
+    }
+
     /// Saves the answers; the medication answer is the profile's too.
     func saveSafety(_ answers: SafetyAnswers) {
         settings.safety = answers
@@ -106,6 +133,8 @@ final class ProfileStore {
         defaults.set(try? encoder.encode(learned), forKey: Key.learned)
         defaults.set(firstRunDone, forKey: Key.firstRunDone)
         defaults.set(try? encoder.encode(rampResults), forKey: Key.rampResults)
+        defaults.set(try? encoder.encode(intervalRecords), forKey: Key.intervalRecords)
+        defaults.set(try? encoder.encode(intervalProgress), forKey: Key.intervalProgress)
     }
 
     private static func decode<T: Decodable>(_ type: T.Type, _ data: Data?) -> T? {
