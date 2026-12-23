@@ -34,6 +34,36 @@ enum TrainerState: Equatable {
     }
 }
 
+/// How this trainer can hold an all-out sprint (PRD 003): a fixed resistance,
+/// a steep simulated hill, or not at all. Unknown until the features are read.
+enum SprintSupport: Equatable {
+    case unknown
+    case resistance(ResistanceRange)
+    case simulation
+    case unsupported
+
+    var canSprint: Bool {
+        switch self {
+        case .resistance, .simulation: true
+        default: false
+        }
+    }
+}
+
+/// A sprint load: a share of the resistance range, or a grade in percent.
+enum SprintLoad: Equatable {
+    case fraction(Double)
+    case grade(Double)
+
+    static let defaultFraction = 0.5
+    static let defaultGrade = 8.0
+
+    static func `default`(for support: SprintSupport) -> SprintLoad {
+        if case .simulation = support { return .grade(defaultGrade) }
+        return .fraction(defaultFraction)
+    }
+}
+
 struct TrainerReading: Equatable {
     var power: Int?
     var cadence: Double?
@@ -49,12 +79,15 @@ protocol TrainerLink: AnyObject, Observable {
     var powerRange: PowerRange? { get }
     var targetWatts: Int? { get }
     var deviceName: String? { get }
+    var sprintSupport: SprintSupport { get }
 
     /// Scan, or reconnect to the remembered trainer.
     func start()
     /// Requests control first if needed, and remembers the target so it can
     /// be re-sent after a reconnect.
     func setTargetPower(_ watts: Int)
+    /// Leaves ERG for a sprint: holds a resistance (or a simulated grade) instead of watts.
+    func setSprintLoad(_ load: SprintLoad)
     /// Reset (0x01) so the trainer does not stay locked at the last watts, then disconnect.
     func releaseControl()
     /// Forget the remembered trainer and scan again.

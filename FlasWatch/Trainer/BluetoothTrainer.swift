@@ -22,6 +22,7 @@ final class BluetoothTrainer: NSObject, TrainerLink {
     private(set) var powerRange: PowerRange?
     private(set) var targetWatts: Int?
     private(set) var deviceName: String?
+    private(set) var sprintSupport: SprintSupport = .unknown
 
     @ObservationIgnored private var central: CBCentralManager?
     @ObservationIgnored private var peripheral: CBPeripheral?
@@ -31,6 +32,11 @@ final class BluetoothTrainer: NSObject, TrainerLink {
     @ObservationIgnored private var hasControl = false
     @ObservationIgnored private var controlRequested = false
     @ObservationIgnored private var queue = ControlPointQueue()
+    /// The sprint load being held, when not in ERG; re-sent after a reconnect like the target watts.
+    @ObservationIgnored private var sprintLoad: SprintLoad?
+    @ObservationIgnored private var features: MachineFeatures?
+    @ObservationIgnored private var resistanceRange: ResistanceRange?
+    @ObservationIgnored private var hasRangeCharacteristic = false
 
     private static let rememberedKey = "trainer.id"
     private static let serviceUUID = CBUUID(string: FTMSUUID.service)
@@ -38,6 +44,8 @@ final class BluetoothTrainer: NSObject, TrainerLink {
     private static let rangeUUID = CBUUID(string: FTMSUUID.supportedPowerRange)
     private static let controlUUID = CBUUID(string: FTMSUUID.controlPoint)
     private static let statusUUID = CBUUID(string: FTMSUUID.machineStatus)
+    private static let featureUUID = CBUUID(string: FTMSUUID.feature)
+    private static let resistanceRangeUUID = CBUUID(string: FTMSUUID.resistanceRange)
 
     func start() {
         wantsConnection = true
@@ -52,6 +60,7 @@ final class BluetoothTrainer: NSObject, TrainerLink {
     func setTargetPower(_ watts: Int) {
         let clamped = clampToRange(watts)
         targetWatts = clamped
+        sprintLoad = nil
         guard hasControl else {
             requestControl()
             return
@@ -59,10 +68,21 @@ final class BluetoothTrainer: NSObject, TrainerLink {
         send(.setTargetPower(clamped))
     }
 
+    func setSprintLoad(_ load: SprintLoad) {
+        sprintLoad = load
+        targetWatts = nil
+        guard hasControl else {
+            requestControl()
+            return
+        }
+        if let command = loadCommand(for: load) { send(command) }
+    }
+
     func releaseControl() {
         wantsConnection = false
         releasing = true
         targetWatts = nil
+        sprintLoad = nil
         if hasControl, let peripheral, let controlPoint {
             // Straight past the queue: nothing else matters once the ride is over.
             queue.reset()
@@ -91,6 +111,29 @@ final class BluetoothTrainer: NSObject, TrainerLink {
     private func clampToRange(_ watts: Int) -> Int {
         guard let range = powerRange, range.maximum > range.minimum else { return max(watts, 0) }
         return min(max(watts, range.minimum), range.maximum)
+    }
+
+    /// A fraction on a simulation-only trainer becomes a grade, and the reverse, so a
+    /// remembered load still works after the support changes.
+    private func loadCommand(for load: SprintLoad) -> ControlPointCommand? {
+        switch (sprintSupport, load) {
+        case (.resistance(let range), .fraction(let f)): .setTargetResistance(range.level(at: f))
+        case (.resistance(let range), .grade(let g)): .setTargetResistance(range.level(at: g / 16))
+        case (.simulation, .grade(let g)): .setSimulation(gradePercent: g)
+        case (.simulation, .fraction(let f)): .setSimulation(gradePercent: f * 16)
+        default: nil
+        }
+    }
+
+    private func updateSprintSupport() {
+        guard let features else { return }
+        if features.resistanceTarget, let resistanceRange {
+            sprintSupport = .resistance(resistanceRange)
+        } else if features.resistanceTarget, hasRangeCharacteristic {
+            return  // the range read is still on its way
+        } else {
+            sprintSupport = features.simulation ? .simulation : .unsupported
+        }
     }
 
     private func connectOrScan() {
@@ -152,7 +195,11 @@ final class BluetoothTrainer: NSObject, TrainerLink {
                 hasControl = true
                 state = .controlling(name)
                 send(.startOrResume)
-                if let targetWatts { send(.setTargetPower(targetWatts)) }
+                if let sprintLoad, let command = loadCommand(for: sprintLoad) {
+                    send(command)
+                } else if let targetWatts {
+                    send(.setTargetPower(targetWatts))
+                }
             } else {
                 log.error("control refused")
                 state = .failed("\(name) refused control. Close the Wahoo app.")
@@ -162,6 +209,19 @@ final class BluetoothTrainer: NSObject, TrainerLink {
                 // Control can be lost silently (the trainer reset). Ask again; the
                 // target is sent again once control is granted.
                 log.error("target \(watts) W not applied; requesting control again")
+                hasControl = false
+                requestControl()
+            }
+        case .setTargetResistance(let level):
+            // The resistance encoding is the one FTMS detail not confirmed on a KICKR:
+            // if it is refused, sprint on a simulated hill instead.
+            guard !succeeded else { break }
+            log.error("resistance \(level) refused")
+            sprintSupport = features?.simulation == true ? .simulation : .unsupported
+            if let sprintLoad, let command = loadCommand(for: sprintLoad) { send(command) }
+        case .setSimulation(let grade):
+            if !succeeded {
+                log.error("simulation \(grade)% not applied; requesting control again")
                 hasControl = false
                 requestControl()
             }
@@ -245,7 +305,8 @@ extension BluetoothTrainer: @preconcurrency CBPeripheralDelegate {
             self.state = .failed("This trainer has no FTMS service.")
             return
         }
-        peripheral.discoverCharacteristics([Self.bikeDataUUID, Self.rangeUUID, Self.controlUUID, Self.statusUUID], for: service)
+        peripheral.discoverCharacteristics([Self.bikeDataUUID, Self.rangeUUID, Self.controlUUID, Self.statusUUID,
+                                            Self.featureUUID, Self.resistanceRangeUUID], for: service)
     }
 
     func peripheral(_ peripheral: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error: Error?) {
@@ -253,7 +314,10 @@ extension BluetoothTrainer: @preconcurrency CBPeripheralDelegate {
             switch characteristic.uuid {
             case Self.bikeDataUUID, Self.statusUUID:
                 peripheral.setNotifyValue(true, for: characteristic)
-            case Self.rangeUUID:
+            case Self.rangeUUID, Self.featureUUID:
+                peripheral.readValue(for: characteristic)
+            case Self.resistanceRangeUUID:
+                self.hasRangeCharacteristic = true
                 peripheral.readValue(for: characteristic)
             case Self.controlUUID:
                 self.controlPoint = characteristic
@@ -292,6 +356,12 @@ extension BluetoothTrainer: @preconcurrency CBPeripheralDelegate {
             }
         case Self.rangeUUID:
             self.powerRange = PowerRange.parse(bytes)
+        case Self.featureUUID:
+            self.features = MachineFeatures.parse(bytes)
+            self.updateSprintSupport()
+        case Self.resistanceRangeUUID:
+            self.resistanceRange = ResistanceRange.parse(bytes)
+            self.updateSprintSupport()
         case Self.controlUUID:
             if let response = ControlPointResponse.parse(bytes) { self.process(self.queue.handle(response, now: self.now)) }
         case Self.statusUUID:

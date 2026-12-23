@@ -62,4 +62,34 @@ final class FTMSCodecTests: XCTestCase {
         XCTAssertEqual(FTMSUUID.service, "1826")
         XCTAssertEqual(FTMSUUID.controlPoint, "2AD9")
     }
+    // MARK: Sprint load (PRD 003)
+
+    func testMachineFeaturesTargetBits() {
+        let f = MachineFeatures.parse([0, 0, 0, 0, 0x0C, 0x20, 0, 0])
+        XCTAssertEqual(f, MachineFeatures(resistanceTarget: true, powerTarget: true, simulation: true))
+        XCTAssertEqual(MachineFeatures.parse([0, 0, 0, 0, 0x08, 0, 0, 0]),
+                       MachineFeatures(resistanceTarget: false, powerTarget: true, simulation: false))
+        XCTAssertNil(MachineFeatures.parse([0, 0, 0, 0, 0x0C, 0x20, 0]))
+    }
+
+    func testResistanceRange() {
+        XCTAssertEqual(ResistanceRange.parse([0, 0, 0xE8, 0x03, 0x0A, 0x00]), ResistanceRange(minimum: 0, maximum: 100, increment: 1))
+        XCTAssertNil(ResistanceRange.parse([0, 0, 0xE8, 0x03, 0x0A]))
+    }
+
+    func testSimulationBytes() {
+        XCTAssertEqual(ControlPointCommand.setSimulation(gradePercent: 8).bytes, [0x11, 0x00, 0x00, 0x20, 0x03, 0x28, 0x33])
+        XCTAssertEqual(ControlPointCommand.setSimulation(gradePercent: -1).bytes, [0x11, 0x00, 0x00, 0x9C, 0xFF, 0x28, 0x33])
+        XCTAssertEqual(ControlPointCommand.setSimulation(gradePercent: 8).opCode, 0x11)
+    }
+
+    func testResistanceBytesAreSint16AtOneTenth() {
+        XCTAssertEqual(ControlPointCommand.setTargetResistance(12.5).bytes, [0x04, 125, 0x00])
+        XCTAssertEqual(ControlPointCommand.setTargetResistance(100).bytes, [0x04, 0xE8, 0x03])
+        XCTAssertEqual(ControlPointCommand.setTargetResistance(12.5).opCode, 0x04)
+    }
+
+    func testResistanceRangeUUID() {
+        XCTAssertEqual(FTMSUUID.resistanceRange, "2AD6")
+    }
 }

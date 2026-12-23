@@ -1,6 +1,6 @@
 /// One FTMS control-point command in flight at a time: the next is written
 /// only after the trainer's indication answers the last, a write error, or a
-/// timeout. Queued target-power commands collapse to the latest.
+/// timeout. A queued target (power, resistance or simulation) is replaced by the latest.
 public struct ControlPointQueue: Sendable {
     public static let responseTimeout = 2.0
 
@@ -23,7 +23,7 @@ public struct ControlPointQueue: Sendable {
     /// Queues a command. Returns it if it should be written now.
     public mutating func enqueue(_ command: ControlPointCommand, now: Double) -> ControlPointCommand? {
         lastNow = now
-        if case .setTargetPower = command, let index = pending.firstIndex(where: { if case .setTargetPower = $0 { true } else { false } }) {
+        if command.isTarget, let index = pending.firstIndex(where: \.isTarget) {
             pending[index] = command
         } else {
             pending.append(command)

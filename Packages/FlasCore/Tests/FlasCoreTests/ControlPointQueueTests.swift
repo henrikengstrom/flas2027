@@ -33,6 +33,18 @@ final class ControlPointQueueTests: XCTestCase {
         XCTAssertNil(queue.handle(ok(0x05), now: 0.2).next)
     }
 
+    func testAnyQueuedTargetIsReplacedByTheLatest() {
+        var queue = ControlPointQueue()
+        _ = queue.enqueue(.setTargetPower(150), now: 0)
+        XCTAssertNil(queue.enqueue(.setSimulation(gradePercent: 8), now: 0))
+        XCTAssertNil(queue.enqueue(.setSimulation(gradePercent: 9), now: 0))
+        XCTAssertEqual(queue.handle(ok(0x05), now: 0.1).next, .setSimulation(gradePercent: 9))
+        XCTAssertNil(queue.enqueue(.setTargetResistance(40), now: 0.2))
+        XCTAssertNil(queue.enqueue(.setTargetPower(120), now: 0.2))
+        XCTAssertEqual(queue.handle(ok(0x11), now: 0.3).next, .setTargetPower(120))
+        XCTAssertNil(queue.handle(ok(0x05), now: 0.4).next)
+    }
+
     func testFailureIsReported() {
         var queue = ControlPointQueue()
         _ = queue.enqueue(.requestControl, now: 0)

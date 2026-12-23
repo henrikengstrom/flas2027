@@ -7,6 +7,7 @@ public enum FTMSUUID {
     public static let feature = "2ACC"
     public static let indoorBikeData = "2AD2"
     public static let supportedPowerRange = "2AD8"
+    public static let resistanceRange = "2AD6"
     public static let controlPoint = "2AD9"
     public static let machineStatus = "2ADA"
 }
@@ -119,13 +120,27 @@ public enum ControlPointCommand: Equatable, Sendable {
     case requestControl
     case reset
     case setTargetPower(Int)
+    /// Unitless resistance level; sent as SINT16 at 0.1 resolution, like 0x2AD6.
+    case setTargetResistance(Double)
+    /// Indoor Bike Simulation Parameters with no wind, Crr 0.004 and Cw 0.51 kg/m.
+    case setSimulation(gradePercent: Double)
     case startOrResume
+
+    /// A target the trainer holds; a newer one makes any queued one moot.
+    public var isTarget: Bool {
+        switch self {
+        case .setTargetPower, .setTargetResistance, .setSimulation: true
+        default: false
+        }
+    }
 
     public var opCode: UInt8 {
         switch self {
         case .requestControl: 0x00
         case .reset: 0x01
         case .setTargetPower: 0x05
+        case .setTargetResistance: 0x04
+        case .setSimulation: 0x11
         case .startOrResume: 0x07
         }
     }
@@ -136,9 +151,67 @@ public enum ControlPointCommand: Equatable, Sendable {
             let clamped = Int16(clamping: watts)
             let raw = UInt16(bitPattern: clamped)
             return [opCode, UInt8(raw & 0xFF), UInt8(raw >> 8)]
+        case .setTargetResistance(let level):
+            return [opCode] + Self.int16((level * 10).rounded())
+        case .setSimulation(let grade):
+            return [opCode] + Self.int16(0) + Self.int16((grade * 100).rounded()) + [40, 51]
         default:
             return [opCode]
         }
+    }
+}
+
+extension ControlPointCommand {
+    static func int16(_ value: Double) -> [UInt8] {
+        let raw = UInt16(bitPattern: Int16(clamping: Int(value)))
+        return [UInt8(raw & 0xFF), UInt8(raw >> 8)]
+    }
+}
+
+/// Fitness Machine Feature (0x2ACC): the target settings the trainer accepts.
+public struct MachineFeatures: Equatable, Sendable {
+    public var resistanceTarget: Bool
+    public var powerTarget: Bool
+    public var simulation: Bool
+
+    public init(resistanceTarget: Bool, powerTarget: Bool, simulation: Bool) {
+        self.resistanceTarget = resistanceTarget
+        self.powerTarget = powerTarget
+        self.simulation = simulation
+    }
+
+    /// Eight bytes: machine features (UINT32), then target setting features (UINT32).
+    public static func parse(_ bytes: [UInt8]) -> MachineFeatures? {
+        guard bytes.count >= 8 else { return nil }
+        let target = UInt32(bytes[4]) | UInt32(bytes[5]) << 8 | UInt32(bytes[6]) << 16 | UInt32(bytes[7]) << 24
+        return MachineFeatures(resistanceTarget: target & (1 << 2) != 0, powerTarget: target & (1 << 3) != 0,
+                               simulation: target & (1 << 13) != 0)
+    }
+}
+
+/// Supported Resistance Level Range (0x2AD6): SINT16, SINT16, UINT16, all at 0.1.
+public struct ResistanceRange: Equatable, Sendable {
+    public var minimum: Double
+    public var maximum: Double
+    public var increment: Double
+
+    public init(minimum: Double, maximum: Double, increment: Double) {
+        self.minimum = minimum
+        self.maximum = maximum
+        self.increment = increment
+    }
+
+    public static func parse(_ bytes: [UInt8]) -> ResistanceRange? {
+        var cursor = ByteCursor(bytes)
+        guard let minimum = cursor.int16(), let maximum = cursor.int16(), let increment = cursor.uint16() else { return nil }
+        return ResistanceRange(minimum: Double(minimum) / 10, maximum: Double(maximum) / 10, increment: Double(increment) / 10)
+    }
+
+    /// The level at a share of the range, snapped to the increment.
+    public func level(at fraction: Double) -> Double {
+        let raw = minimum + min(max(fraction, 0), 1) * (maximum - minimum)
+        guard increment > 0 else { return raw }
+        return min(max((raw / increment).rounded() * increment, minimum), maximum)
     }
 }
 
