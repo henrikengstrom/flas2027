@@ -20,6 +20,20 @@ watch and steers the trainer's ERG target over Bluetooth (FTMS). Calories come
 from measured power first, with heart rate as the correcting signal. No iPhone
 app needed.
 
+## Home
+
+Every workout is a card, as in Apple's Workout app. Tap a card to start it as
+you rode it last time; ⋯ opens its options. The ramp test opens its page first.
+History and Settings are at the top. Design: `docs/prd/004-workout-cards.md`.
+
+<table>
+  <tr>
+    <td><img src="docs/images/start.png" width="170" alt="Home: workout cards"></td>
+    <td><img src="docs/images/startend.png" width="170" alt="Home: the ramp test at the bottom"></td>
+    <td><img src="docs/images/zone2options.png" width="170" alt="Zone 2 options"></td>
+  </tr>
+</table>
+
 ## Zone 2 rides
 
 Pick the minutes and ride. Flås holds your heart rate in Zone 2 by moving the
@@ -28,7 +42,6 @@ watts, eases off when you drift over, and shows the burn as you go. Why and how:
 
 <table>
   <tr>
-    <td><img src="docs/images/start.png" width="170" alt="Start"></td>
     <td><img src="docs/images/zone.png" width="170" alt="Holding Zone 2"></td>
     <td><img src="docs/images/drifting.png" width="170" alt="Easing off after drifting over"></td>
     <td><img src="docs/images/burn.png" width="170" alt="Burn and finish forecast"></td>
@@ -119,7 +132,7 @@ Launch arguments (edit the scheme, or pass them to `xcrun simctl launch`):
 
 | Argument | Effect |
 |---|---|
-| `-FlasDemoScreen <name>` | Opens one screen with the drawings' sample values: `launch`, `firstrun`, `zones`, `start`, `zone`, `drifting`, `overview`, `burn`, `engine`, `control`, `aod`, `talk`, `summary`, `history`, `weight`, `height`, `ftp`, `zone2`, `position`, `rampintro`, `safety`, `advice`, `rampwarmup`, `ramp`, `rampresult`, `workoutlist`, `workout`, `interval`, `interval3015`, `sprint`, `readiness`, `effort`, `intervalsummary`. A demo screen opens as the first page, with no back button; prefix the name with `pushed-` (e.g. `pushed-position`) to open it as if navigated to. Add `-AppleLocale en_US` to see imperial units. |
+| `-FlasDemoScreen <name>` | Opens one screen with the drawings' sample values: `launch`, `firstrun`, `zones`, `start`, `zone`, `drifting`, `overview`, `burn`, `engine`, `control`, `aod`, `talk`, `summary`, `history`, `weight`, `height`, `ftp`, `zone2`, `position`, `rampintro`, `safety`, `advice`, `rampwarmup`, `ramp`, `rampresult`, `workoutlist`, `workout`, `interval`, `interval3015`, `sprint`, `readiness`, `effort`, `intervalsummary`, `zone2options`, `startend` (the home screen scrolled to the bottom). A demo screen opens as the first page, with no back button; prefix the name with `pushed-` (e.g. `pushed-position`) to open it as if navigated to. Add `-AppleLocale en_US` to see imperial units. |
 | `-FlasAutoStart <minutes>` | Seeds an example rider if there is none and starts a ride without touching the screen. Simulator only. |
 | `-FlasAutoRamp` | Seeds an example rider if there is none and runs a ramp test without touching the screen. Simulator only. |
 | `-FlasAutoWorkout <id>` | Runs an interval workout unattended (`fourByFour`, `fourByEight`, `thirtyFifteen`, `fiveByFiveSurge`, `rehit`), answering the readiness question "as planned" and rating the effort 15. Simulator only. |
