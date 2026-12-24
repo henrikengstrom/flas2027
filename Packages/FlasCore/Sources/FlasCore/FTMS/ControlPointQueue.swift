@@ -8,6 +8,8 @@ public struct ControlPointQueue: Sendable {
         /// The command that just finished, if any.
         public var completed: ControlPointCommand?
         public var succeeded: Bool
+        /// False when the trainer stayed silent or the write failed: that is not a refusal.
+        public var answered = false
         /// The command to write now, if any.
         public var next: ControlPointCommand?
     }
@@ -37,7 +39,7 @@ public struct ControlPointQueue: Sendable {
         guard let current = inFlight, current.command.opCode == response.requestOpCode else {
             return Step(completed: nil, succeeded: false, next: nil)
         }
-        return finish(current.command, succeeded: response.isSuccess, now: now)
+        return finish(current.command, succeeded: response.isSuccess, answered: true, now: now)
     }
 
     /// The write itself failed (an ATT error).
@@ -60,9 +62,9 @@ public struct ControlPointQueue: Sendable {
         pending = []
     }
 
-    private mutating func finish(_ command: ControlPointCommand, succeeded: Bool, now: Double) -> Step {
+    private mutating func finish(_ command: ControlPointCommand, succeeded: Bool, answered: Bool = false, now: Double) -> Step {
         inFlight = nil
-        return Step(completed: command, succeeded: succeeded, next: advance(now: now))
+        return Step(completed: command, succeeded: succeeded, answered: answered, next: advance(now: now))
     }
 
     private mutating func advance(now: Double) -> ControlPointCommand? {

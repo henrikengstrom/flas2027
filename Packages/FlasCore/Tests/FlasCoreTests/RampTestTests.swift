@@ -17,6 +17,47 @@ final class RampTestTests: XCTestCase {
         return last
     }
 
+    // MARK: No cadence
+
+    /// A trainer without cadence still measures a peak, from the watts held.
+    func testWithoutCadenceThePeakComesFromHeldPower() {
+        var test = RampTest(startWatts: 100, profile: rider)
+        func ride(_ range: Range<Int>, share: Double) {
+            for t in range {
+                let power = Double(test.target(at: Double(t))) * share
+                _ = test.tick(SecondInput(t: Double(t), power: power, cadence: nil, heartRate: 150, trainerConnected: true))
+            }
+        }
+        ride(0..<541, share: 1)            // 4 min of ramp: 160 W
+        ride(541..<560, share: 0.5)        // legs gone: these targets don't count
+        test.stop(at: 560)
+        XCTAssertEqual(Double(test.result(date: .now)?.peakWatts ?? 0), 160, accuracy: 2)
+    }
+
+    /// Stuck at 200 W while the target climbs on: the peak is what the rider made.
+    func testWithoutCadenceThePeakIsNeverAboveTheMeasuredWatts() {
+        var test = RampTest(startWatts: 100, profile: rider)
+        for t in 0..<760 {
+            let power = Double(min(test.target(at: Double(t)), 200))
+            _ = test.tick(SecondInput(t: Double(t), power: power, cadence: nil, heartRate: 150, trainerConnected: true))
+        }
+        XCTAssertEqual(test.peakWatts, 200)
+    }
+
+    func testWithoutCadenceTheRampEndsWhenThePowerIsGone() {
+        var test = RampTest(startWatts: 100, profile: rider)
+        for t in 0..<400 {
+            _ = test.tick(SecondInput(t: Double(t), power: Double(test.target(at: Double(t))), cadence: nil,
+                                      heartRate: 150, trainerConnected: true))
+        }
+        for t in 400..<414 {
+            _ = test.tick(SecondInput(t: Double(t), power: 20, cadence: nil, heartRate: 150, trainerConnected: true))
+        }
+        XCTAssertEqual(test.phase, .ramp)
+        _ = test.tick(SecondInput(t: 414, power: 20, cadence: nil, heartRate: 150, trainerConnected: true))
+        XCTAssertEqual(test.phase, .coolDown)
+    }
+
     // MARK: Start load
 
     func testStartLoadIsLastPeakLess150RoundedDownToTen() {

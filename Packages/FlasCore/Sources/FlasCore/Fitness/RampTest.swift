@@ -15,6 +15,13 @@ public enum RampProtocol {
     /// Good cadence this many seconds in a row before a target counts toward the
     /// peak: after a trainer dropout ERG needs a moment to apply the risen load.
     public static let goodCadenceSeconds = 3
+    /// Without cadence, a target counts when the measured power is at least this share of it.
+    public static let heldPowerShare = 0.9
+    /// Without cadence, this many seconds in a row under `gonePowerShare` of the target ends the ramp.
+    public static let gonePowerSeconds = 15
+    public static let gonePowerShare = 0.75
+    /// Seconds of measured power averaged for a peak without cadence.
+    public static let powerWindow = 5
     /// Heart rate keeps rising for a while after the effort: count it this long into the cool-down.
     public static let heartRateSecondsAfterRamp = 120.0
     /// A ramp ridden for less than this measures nothing.
@@ -120,6 +127,9 @@ public struct RampTest: Sendable {
     private var coolDownStart: Double?
     private var lowSeconds = 0
     private var goodSeconds = 0
+    /// Without cadence: the last few seconds of power, and seconds far below the target.
+    private var recentPower: [Double] = []
+    private var goneSeconds = 0
     /// When the peak was last credited.
     private var lastGoodSecond: Double?
 
@@ -157,6 +167,22 @@ public struct RampTest: Sendable {
                     beginCoolDown(at: t)
                     target = startWatts
                 }
+            }
+        } else if phase == .ramp, let power = input.power {
+            // No cadence from this trainer: the watts stand in for it.
+            lowSeconds = 0
+            recentPower = (recentPower + [power]).suffix(RampProtocol.powerWindow)
+            goodSeconds = power >= Double(target) * RampProtocol.heldPowerShare ? goodSeconds + 1 : 0
+            goneSeconds = power < Double(target) * RampProtocol.gonePowerShare ? goneSeconds + 1 : 0
+            if goodSeconds >= RampProtocol.goodCadenceSeconds {
+                // Never more than the rider made: the target climbs on past them.
+                let made = recentPower.reduce(0, +) / Double(recentPower.count)
+                peakWatts = max(peakWatts ?? 0, min(target, Int(made.rounded())))
+                lastGoodSecond = t
+            }
+            if goneSeconds >= RampProtocol.gonePowerSeconds {
+                beginCoolDown(at: t)
+                target = startWatts
             }
         } else if phase == .ramp {
             goodSeconds = 0     // no reading: the trainer dropped out
