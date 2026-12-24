@@ -78,6 +78,15 @@ final class ControlPointQueueTests: XCTestCase {
         XCTAssertTrue(queue.isIdle)
     }
 
+    /// Silence isn't a refusal: only an answer may rule a command out.
+    func testTellsARefusalFromSilence() {
+        var queue = ControlPointQueue()
+        _ = queue.enqueue(.setTargetResistance(40), now: 0)
+        XCTAssertFalse(queue.timeout(now: 5).answered)
+        _ = queue.enqueue(.setTargetResistance(40), now: 6)
+        XCTAssertTrue(queue.handle(ControlPointResponse(requestOpCode: 0x04, result: 0x03), now: 6.1).answered)
+    }
+
     func testResetClearsEverything() {
         var queue = ControlPointQueue()
         _ = queue.enqueue(.requestControl, now: 0)

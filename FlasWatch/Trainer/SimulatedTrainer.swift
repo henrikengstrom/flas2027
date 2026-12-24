@@ -15,8 +15,15 @@ final class SimulatedTrainer: TrainerLink {
     private(set) var deviceName: String? = "KICKR SIM"
     let sprintSupport: SprintSupport = .resistance(ResistanceRange(minimum: 0, maximum: 100, increment: 1))
 
+    let found: [FoundDevice] = []
+    let cadenceSensor: CadenceSensor? = nil
+
+    func choose(_ id: UUID) {}
+
     /// Set by tests or demos to simulate the rider stopping pedalling.
     var cadenceOverride: Double?
+    /// Plays a trainer that sends power but no cadence.
+    var hidesCadence = false
     /// The simulated rider's limit: above this target their cadence falls to 50 rpm.
     var capacityWatts: Double?
 
@@ -80,13 +87,13 @@ final class SimulatedTrainer: TrainerLink {
             let seconds = Double(tick - sprintTick)
             let cadence = cadenceOverride ?? (115 - 45 * min(seconds / 20, 1))
             power = fraction * (capacityWatts ?? 300) * cadence / 90
-            reading = TrainerReading(power: Int(power.rounded()), cadence: cadence, at: .now)
+            reading = TrainerReading(power: Int(power.rounded()), cadence: hidesCadence ? nil : cadence, at: .now)
             return
         }
         let tooHard = capacityWatts.map { Double(targetWatts ?? 0) > $0 } ?? false
         let cadence = cadenceOverride ?? (tooHard ? 50 : 88 + 2 * sin(Double(tick) / 17))
         let target = cadence < 30 ? 0 : Double(targetWatts ?? 0)
         power += (target - power) / 3
-        reading = TrainerReading(power: Int(power.rounded()), cadence: cadence, at: .now)
+        reading = TrainerReading(power: Int(power.rounded()), cadence: hidesCadence ? nil : cadence, at: .now)
     }
 }

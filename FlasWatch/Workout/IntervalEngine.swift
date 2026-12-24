@@ -58,6 +58,7 @@ final class IntervalEngine {
     @ObservationIgnored private var reachedWork = false
     @ObservationIgnored private var lastKind: StepKind?
     @ObservationIgnored private var linkWatch = LinkWatch()
+    @ObservationIgnored private var cadenceWatch = CadenceWatch()
     /// Saved when the ride ends, before the effort answer, so a watch that ends
     /// Flås meanwhile loses only the answer.
     @ObservationIgnored private var saved: IntervalRecord?
@@ -97,6 +98,7 @@ final class IntervalEngine {
         tooEasyVisible = false
         reachedWork = false
         linkWatch = LinkWatch()
+        cadenceWatch = CadenceWatch()
         lastKind = nil
         saved = nil
         inSprint = false
@@ -264,6 +266,9 @@ final class IntervalEngine {
             // Long buzz when the trainer is gone, a happy one when it's back.
             log.info("trainer link \(link == .lost ? "lost" : "back")")
             WKInterfaceDevice.current().play(link == .lost ? .failure : .success)
+        }
+        if cadenceWatch.update(power: power, cadence: cadence) {
+            errorMessage = "No cadence from the trainer, so Flås can't lower the watts if your legs slow down. Use the Crown."
         }
         if let power { pendingPower.append(power) }
         if let cadence { pendingCadence.append(cadence) }

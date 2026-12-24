@@ -5,6 +5,8 @@ import FlasCore
 struct RootView: View {
     let model: AppModel
     @State private var launched = false
+    /// A start waiting for the rider to choose a trainer.
+    @State private var pendingStart: (() -> Void)?
 
     var body: some View {
         Group {
@@ -62,12 +64,24 @@ struct RootView: View {
                 NavigationStack {
                     FirstRunView(profiles: model.profiles, trainer: model.trainer, health: model.health)
                 }
+            } else if let start = pendingStart {
+                NavigationStack {
+                    TrainerPicker(trainer: model.trainer) {
+                        pendingStart = nil
+                        start()
+                    }
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Cancel", systemImage: "xmark") { pendingStart = nil }
+                        }
+                    }
+                }
             } else {
                 NavigationStack {
                     HomeView(profiles: model.profiles, trainer: model.trainer, startZone2: { plan in
-                        Task { await model.engine.start(plan: plan) }
-                    }, startRamp: { model.ramp.start() }, startWorkout: { workout, level, easy in
-                        model.intervals.start(workout, level: level, easy: easy)
+                        withTrainer { Task { await model.engine.start(plan: plan) } }
+                    }, startRamp: { withTrainer { model.ramp.start() } }, startWorkout: { workout, level, easy in
+                        withTrainer { model.intervals.start(workout, level: level, easy: easy) }
                     })
                 }
                 // Ask for Health here, before the first ride, so the sheet never
@@ -77,6 +91,11 @@ struct RootView: View {
         }
         .background(FlasColor.ground)
         .tint(FlasColor.ice)
+    }
+
+    /// Runs `start` now, or once the rider has chosen a trainer if there is none yet.
+    private func withTrainer(_ start: @escaping () -> Void) {
+        if model.trainer.state == .scanning { pendingStart = start } else { start() }
     }
 }
 
@@ -103,6 +122,10 @@ struct DemoRouter: View {
 
     @ViewBuilder private func screen(_ name: String) -> some View {
         switch name {
+        case "trainers":
+            DeviceList(devices: ["KICKR CORE 5A2B", "Tacx Neo 2T 21034", "AVANTI 0412"].map { FoundDevice(id: UUID(), name: $0) },
+                       waiting: "Looking for trainers", footer: "Turn the pedals to wake the trainer, and close other trainer apps.") { _ in }
+                .navigationTitle("Trainer")
         case "launch": LaunchView(trainer: model.trainer)
         case "zone": ZoneScreen(snapshot: Demo.snapshot())
         case "drifting": ZoneScreen(snapshot: Demo.snapshot(drifting: true))

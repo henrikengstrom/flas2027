@@ -95,10 +95,14 @@ struct FirstRunView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 header("Your trainer", 4)
-                Text("Close the Wahoo app so Flås can take control of the trainer.")
+                Text("Close other trainer apps so Flås can take control.")
                     .font(FlasFont.body(13))
                     .foregroundStyle(FlasColor.dim)
                 TrainerLine(trainer: trainer)
+                if trainer.state == .scanning {
+                    NavigationLink("Choose trainer") { ChooseTrainerPage(trainer: trainer) }
+                        .tint(FlasColor.ice)
+                }
                 Button(trainer.state.isControlling ? "Done" : "Done for now") { finish() }
                     .tint(FlasColor.ice)
             }

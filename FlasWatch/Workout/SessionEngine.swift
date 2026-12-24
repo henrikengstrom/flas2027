@@ -44,6 +44,7 @@ final class SessionEngine: NSObject {
     @ObservationIgnored private var tickTask: Task<Void, Never>?
     @ObservationIgnored private var activeSeconds = 0.0
     @ObservationIgnored private var linkWatch = LinkWatch()
+    @ObservationIgnored private var cadenceWatch = CadenceWatch()
     @ObservationIgnored private var calorieMode: CalorieMode = .shadow
     @ObservationIgnored private var pendingPower: [Double] = []
     @ObservationIgnored private var pendingCadence: [Double] = []
@@ -91,6 +92,7 @@ final class SessionEngine: NSObject {
         calorieMode = profiles.settings.calorieMode
         activeSeconds = 0
         linkWatch = LinkWatch()
+        cadenceWatch = CadenceWatch()
         burnHistory = [0]
         pendingPower = []
         pendingCadence = []
@@ -265,6 +267,9 @@ final class SessionEngine: NSObject {
             // Long buzz when the trainer is gone, a happy one when it's back.
             log.info("trainer link \(link == .lost ? "lost" : "back")")
             WKInterfaceDevice.current().play(link == .lost ? .failure : .success)
+        }
+        if cadenceWatch.update(power: power, cadence: cadence) {
+            errorMessage = "No cadence from the trainer, so Flås can't ease off if your legs slow down. You can add a sensor in Settings."
         }
         if let power { pendingPower.append(power) }
         if let cadence { pendingCadence.append(cadence) }

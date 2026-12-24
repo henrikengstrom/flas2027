@@ -15,8 +15,9 @@
   <img src="https://img.shields.io/badge/HealthKit-workouts-FF2D55?logo=apple&logoColor=white" alt="HealthKit">
 </p>
 
-An Apple Watch app for a Wahoo KICKR BIKE SHIFT. It reads heart rate on the
-watch and steers the trainer's ERG target over Bluetooth (FTMS). Calories come
+An Apple Watch app for smart trainers, built around the Wahoo KICKR BIKE SHIFT.
+It reads heart rate on the watch and steers the trainer's ERG target over
+Bluetooth (FTMS, or FE-C on older Tacx trainers). Calories come
 from measured power first, with heart rate as the correcting signal. No iPhone
 app needed.
 
@@ -87,14 +88,31 @@ warm-up heart-rate check asks if today is a day to ride lower. Design:
   </tr>
 </table>
 
+## Trainers
+
+Written for the KICKR BIKE SHIFT. Support for these is **experimental**: built
+from the protocols, not yet ridden.
+
+| Trainer | Control |
+|---|---|
+| Wahoo KICKR CORE / CORE 2, KICKR V5 / V6 | FTMS |
+| Elite Avanti, Direto XR, Suito | FTMS |
+| JetBlack Victory | FTMS |
+| Tacx NEO 3M, FLUX S, FLUX 2 | FTMS |
+| Tacx NEO 2T and older | FE-C over Bluetooth |
+
+Choose the trainer the first time; Flås remembers it. To change, use Settings →
+Forget trainer. If the trainer sends no cadence, add a sensor under Settings →
+Cadence sensor. Design: `docs/prd/005-more-trainers.md`.
+
 ## Layout
 
 | Path | What it is |
 |---|---|
-| `Packages/FlasCore/` | Swift package, Foundation only: FTMS codec, zones, energy model, controller, guards, forecast, session, simulations. All the logic, all the tests. |
+| `Packages/FlasCore/` | Swift package, Foundation only: FTMS and FE-C codecs, zones, energy model, controller, guards, forecast, session, simulations. All the logic, all the tests. |
 | `FlasWatch/` | The watchOS app: Bluetooth trainer, HealthKit workout, storage, screens. |
 | `project.yml` | XcodeGen spec. The `.xcodeproj` is generated and git-ignored. |
-| `docs/prd/` | PRDs 001–003 with their implementation plans, and early simulator screenshots (`001-screens/`). |
+| `docs/prd/` | PRDs 001–005 with their implementation plans, and early simulator screenshots (`001-screens/`). |
 | `docs/images/` | The icon and screenshots in this README, taken from the simulator's demo screens. |
 | `reports/`, `research_notes/` | Research behind the ramp test and the interval workouts. |
 | `analysis/index.html` | Product analysis: calorie model, zones, control loop, screens. Open in a browser. |
@@ -131,11 +149,12 @@ Launch arguments (edit the scheme, or pass them to `xcrun simctl launch`):
 
 | Argument | Effect |
 |---|---|
-| `-FlasDemoScreen <name>` | Opens one screen with the drawings' sample values: `launch`, `firstrun`, `zones`, `start`, `zone`, `drifting`, `overview`, `burn`, `engine`, `control`, `aod`, `talk`, `summary`, `history`, `weight`, `height`, `ftp`, `zone2`, `position`, `rampintro`, `safety`, `advice`, `rampwarmup`, `ramp`, `rampresult`, `workout`, `interval`, `interval3015`, `sprint`, `readiness`, `effort`, `intervalsummary`, `zone2options`, `startend` (the home screen scrolled to the bottom). A demo screen opens as the first page, with no back button; prefix the name with `pushed-` (e.g. `pushed-position`) to open it as if navigated to. Add `-AppleLocale en_US` to see imperial units. |
+| `-FlasDemoScreen <name>` | Opens one screen with the drawings' sample values: `launch`, `firstrun`, `zones`, `start`, `zone`, `drifting`, `overview`, `burn`, `engine`, `control`, `aod`, `talk`, `summary`, `history`, `weight`, `height`, `ftp`, `zone2`, `position`, `rampintro`, `safety`, `advice`, `rampwarmup`, `ramp`, `rampresult`, `workout`, `interval`, `interval3015`, `sprint`, `readiness`, `effort`, `intervalsummary`, `zone2options`, `trainers`, `startend` (the home screen scrolled to the bottom). A demo screen opens as the first page, with no back button; prefix the name with `pushed-` (e.g. `pushed-position`) to open it as if navigated to. Add `-AppleLocale en_US` to see imperial units. |
 | `-FlasAutoStart <minutes>` | Seeds an example rider if there is none and starts a ride without touching the screen. Simulator only. |
 | `-FlasAutoRamp` | Seeds an example rider if there is none and runs a ramp test without touching the screen. Simulator only. |
 | `-FlasAutoWorkout <id>` | Runs an interval workout unattended (`fourByFour`, `fourByEight`, `thirtyFifteen`, `fiveByFiveSurge`, `rehit`), answering the readiness question "as planned" and rating the effort 15. Simulator only. |
 | `-FlasSimCapacity <watts>` | The simulated rider's limit in a ramp test or a workout: above it their cadence falls to 50 rpm. Default 320. |
+| `-FlasSimNoCadence` | The simulated trainer sends power but no cadence. Simulator only. |
 | `-FlasSpeed <n>` | Runs session time n× faster (1–60). Simulator only. |
 | `-FlasSimulatedTrainer` | Uses the simulated trainer on a real watch too. |
 
@@ -163,7 +182,7 @@ to exercise HealthKit in the simulator.
 3. Run the FlasWatch scheme with the watch selected. The first install asks you
    to trust the developer on the watch: Settings → General → VPN & Device
    Management.
-4. Close the Wahoo app on the phone before riding so Flås can take control of
+4. Close the Wahoo app (or any other trainer app) on the phone before riding so Flås can take control of
    the trainer.
 
 The app is watch-only; no iPhone app is needed.
