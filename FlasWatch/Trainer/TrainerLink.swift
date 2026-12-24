@@ -6,6 +6,7 @@ enum TrainerState: Equatable {
     case idle
     case poweredOff
     case unauthorized
+    /// No trainer remembered: looking, until the rider picks one.
     case scanning
     case connecting(String)
     case connected(String)
@@ -24,7 +25,7 @@ enum TrainerState: Equatable {
         case .idle: "Not connected"
         case .poweredOff: "Bluetooth is off"
         case .unauthorized: "Bluetooth not allowed"
-        case .scanning: "Looking for trainer"
+        case .scanning: "Choose your trainer"
         case .connecting(let name): "Connecting to \(name)"
         case .connected(let name): "\(name) connected"
         case .controlling(let name): "\(name) connected"
@@ -64,14 +65,20 @@ enum SprintLoad: Equatable {
     }
 }
 
+/// A trainer or sensor heard nearby.
+struct FoundDevice: Identifiable, Equatable {
+    let id: UUID
+    let name: String
+}
+
 struct TrainerReading: Equatable {
     var power: Int?
     var cadence: Double?
     var at: Date
 }
 
-/// The trainer as the rest of the app sees it: a real FTMS trainer over
-/// Bluetooth, or the simulated one.
+/// The trainer as the rest of the app sees it: a real one over Bluetooth
+/// (FTMS, or Tacx's FE-C), or the simulated one.
 @MainActor
 protocol TrainerLink: AnyObject, Observable {
     var state: TrainerState { get }
@@ -80,7 +87,13 @@ protocol TrainerLink: AnyObject, Observable {
     var targetWatts: Int? { get }
     var deviceName: String? { get }
     var sprintSupport: SprintSupport { get }
+    /// Trainers nearby, while there is none to connect to.
+    var found: [FoundDevice] { get }
+    /// The optional cadence sensor; nil in the simulator.
+    var cadenceSensor: CadenceSensor? { get }
 
+    /// Connect to one of `found`, and remember it.
+    func choose(_ id: UUID)
     /// Scan, or reconnect to the remembered trainer.
     func start()
     /// Requests control first if needed, and remembers the target so it can

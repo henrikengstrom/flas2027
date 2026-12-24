@@ -33,10 +33,11 @@ struct LaunchView: View {
 
     private var status: String {
         switch trainer.state {
-        case .controlling, .connected: (trainer.deviceName ?? "KICKR").uppercased() + " READY"
+        case .controlling, .connected: (trainer.deviceName ?? "Trainer").uppercased() + " READY"
         case .poweredOff: "BLUETOOTH IS OFF"
         case .unauthorized: "ALLOW BLUETOOTH IN SETTINGS"
-        default: "FINDING YOUR KICKR"
+        case .scanning: "NO TRAINER YET"
+        default: "FINDING YOUR TRAINER"
         }
     }
 }

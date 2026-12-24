@@ -130,7 +130,8 @@ struct ErrorBanner: View {
         .padding(.horizontal, 12)
         .padding(.bottom, 4)
         .task(id: message) {
-            try? await Task.sleep(for: .seconds(8))
+            // Cancelled when a newer message takes over: leave that one up.
+            guard (try? await Task.sleep(for: .seconds(8))) != nil else { return }
             withAnimation { dismiss() }
         }
     }

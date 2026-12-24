@@ -28,6 +28,7 @@ final class AppModel {
         if simulated {
             let simulator = SimulatedTrainer(stepInterval: tick)
             simulator.capacityWatts = options.capacityWatts
+            simulator.hidesCadence = process.arguments.contains("-FlasSimNoCadence")
             trainer = simulator
         } else {
             trainer = BluetoothTrainer()

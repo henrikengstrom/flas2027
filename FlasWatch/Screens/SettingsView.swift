@@ -75,6 +75,14 @@ struct SettingsView: View {
             Section("Trainer") {
                 TrainerLine(trainer: trainer)
                     .listRowBackground(Color.clear)
+                if trainer.state == .scanning {
+                    NavigationLink("Choose trainer") { ChooseTrainerPage(trainer: trainer) }
+                        .flasRow()
+                }
+                if let sensor = trainer.cadenceSensor {
+                    NavigationLink("Cadence sensor") { CadenceSensorView(sensor: sensor) }
+                        .flasRow()
+                }
                 NavigationLink("Trainer test") { TrainerTestView(trainer: trainer) }
                     .flasRow()
                 Button("Forget trainer", role: .destructive) { confirmForget = true }
@@ -86,7 +94,7 @@ struct SettingsView: View {
             Button("Forget", role: .destructive) { trainer.forget() }
             Button("Keep", role: .cancel) {}
         } message: {
-            Text("Flås will look for a trainer again next time.")
+            Text("You can then choose another one.")
         }
     }
 }

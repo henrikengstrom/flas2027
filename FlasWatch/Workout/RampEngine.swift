@@ -40,6 +40,7 @@ final class RampEngine {
     @ObservationIgnored private var tickTask: Task<Void, Never>?
     @ObservationIgnored private var activeSeconds = 0.0
     @ObservationIgnored private var linkWatch = LinkWatch()
+    @ObservationIgnored private var cadenceWatch = CadenceWatch()
     @ObservationIgnored private var lastLowSeconds = 0
     @ObservationIgnored private var startDate = Date.now
     @ObservationIgnored private var pendingPower: [Double] = []
@@ -71,6 +72,7 @@ final class RampEngine {
         test = RampTest(startWatts: startWatts, profile: profile)
         activeSeconds = 0
         linkWatch = LinkWatch()
+        cadenceWatch = CadenceWatch()
         lastLowSeconds = 0
         startDate = .now
         lastSampleDate = startDate
@@ -183,6 +185,9 @@ final class RampEngine {
             // Long buzz when the trainer is gone, a happy one when it's back.
             log.info("trainer link \(link == .lost ? "lost" : "back")")
             WKInterfaceDevice.current().play(link == .lost ? .failure : .success)
+        }
+        if cadenceWatch.update(power: power, cadence: cadence) {
+            errorMessage = "No cadence from the trainer. Tap Stop yourself when you can't hold 60 rpm."
         }
         if let power { pendingPower.append(power) }
         if let cadence { pendingCadence.append(cadence) }
